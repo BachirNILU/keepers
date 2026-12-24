@@ -6,7 +6,7 @@ import { ClientGallery } from "./ClientGallery";
 import "./index.css";
 
 const queries = new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: false, staleTime: 2000 } } });
-const gallery = location.pathname.match(/^\/g\/([\w-]+)/);
+const gallery = location.pathname.match(/\/g\/([\w-]+)\/?$/);
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

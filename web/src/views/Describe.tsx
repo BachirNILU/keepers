@@ -18,7 +18,7 @@ export function Describe({ folder, status, onSettings }: { folder: Folder | null
   const start = async () => {
     setError("");
     try {
-      await api("/api/describe", { method: "POST", json: { ids: todo.map((p) => p.id) } });
+      await api("api/describe", { method: "POST", json: { ids: todo.map((p) => p.id) } });
       qc.invalidateQueries({ queryKey: ["status"] });
     } catch (e) {
       setError((e as Error).message);

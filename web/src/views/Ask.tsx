@@ -23,7 +23,7 @@ export function Ask({ status, onSettings }: { status: Status; onSettings: () => 
   const [turns, setTurns] = useState<Turn[]>([]);
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
-  const insights = useQuery({ queryKey: ["insights"], queryFn: () => api<Record<string, Row[]>>("/api/insights") });
+  const insights = useQuery({ queryKey: ["insights"], queryFn: () => api<Record<string, Row[]>>("api/insights") });
 
   const send = async (question: string) => {
     if (!question.trim() || busy) return;
@@ -31,7 +31,7 @@ export function Ask({ status, onSettings }: { status: Status; onSettings: () => 
     setBusy(true);
     setTurns((t) => [...t, { question }]);
     try {
-      const answer = await api<Answer>("/api/ask", { method: "POST", json: { question } });
+      const answer = await api<Answer>("api/ask", { method: "POST", json: { question } });
       setTurns((t) => t.map((x, i) => (i === t.length - 1 ? { ...x, answer } : x)));
     } catch (e) {
       setTurns((t) => t.map((x, i) => (i === t.length - 1 ? { ...x, error: (e as Error).message } : x)));

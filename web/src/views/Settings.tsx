@@ -17,11 +17,11 @@ export function SettingsDialog({ status, onClose }: { status: Status; onClose: (
 
   const save = async (andTest: boolean) => {
     setTest({ busy: andTest });
-    await api("/api/settings", { method: "PUT", json: form });
+    await api("api/settings", { method: "PUT", json: form });
     qc.invalidateQueries({ queryKey: ["status"] });
     if (!andTest) return onClose();
     try {
-      const r = await api<{ models: string[]; has_vision_model: boolean; has_chat_model: boolean }>("/api/settings/test", { method: "POST" });
+      const r = await api<{ models: string[]; has_vision_model: boolean; has_chat_model: boolean }>("api/settings/test", { method: "POST" });
       const missing = [!r.has_vision_model && form.vision_model, !r.has_chat_model && form.chat_model].filter(Boolean);
       setTest(missing.length ? { error: `Connected, but not installed: ${missing.join(", ")}. Run: ollama pull ${missing[0]}` } : { ok: `Connected. ${r.models.length} models available.` });
     } catch (e) {

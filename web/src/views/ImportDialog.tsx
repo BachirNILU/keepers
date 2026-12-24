@@ -15,7 +15,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
   const qc = useQueryClient();
   const [path, setPath] = useState("~");
   const [error, setError] = useState("");
-  const listing = useQuery({ queryKey: ["browse", path], queryFn: () => api<Listing>(`/api/browse?path=${encodeURIComponent(path)}`), retry: false });
+  const listing = useQuery({ queryKey: ["browse", path], queryFn: () => api<Listing>(`api/browse?path=${encodeURIComponent(path)}`), retry: false });
 
   const start = async (url: string, json?: unknown) => {
     setError("");
@@ -54,11 +54,11 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
       </div>
       {error && <p className="mb-3 text-sm text-drop">{error}</p>}
       <div className="flex items-center gap-2">
-        <Button tone="ghost" onClick={() => start("/api/demo")} title="A generated shoot with bursts, soft frames and blown highlights">
+        <Button tone="ghost" onClick={() => start("api/demo")} title="A generated shoot with bursts, soft frames and blown highlights">
           <Sparkles size={15} /> Try a demo shoot
         </Button>
         <span className="ml-auto text-xs text-zinc-500">{listing.data ? `${listing.data.images} photos in this folder (subfolders included on import)` : ""}</span>
-        <Button tone="primary" disabled={!listing.data} onClick={() => start("/api/scan", { folder: listing.data!.path })}>
+        <Button tone="primary" disabled={!listing.data} onClick={() => start("api/scan", { folder: listing.data!.path })}>
           <Images size={15} /> Import this folder
         </Button>
       </div>

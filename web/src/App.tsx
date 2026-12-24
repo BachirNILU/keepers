@@ -30,11 +30,11 @@ export function App() {
   const [settings, setSettings] = useState(false);
   const status = useQuery({
     queryKey: ["status"],
-    queryFn: () => api<Status>("/api/status"),
+    queryFn: () => api<Status>("api/status"),
     refetchInterval: (q) => (q.state.data?.job.running ? 700 : 15000),
     retry: false,
   });
-  const folders = useQuery({ queryKey: ["folders"], queryFn: () => api<Folder[]>("/api/folders"), enabled: status.isSuccess });
+  const folders = useQuery({ queryKey: ["folders"], queryFn: () => api<Folder[]>("api/folders"), enabled: status.isSuccess });
   const running = status.data?.job.running;
 
   useEffect(() => {
@@ -58,7 +58,7 @@ export function App() {
     <div className="flex h-full">
       <aside className="flex w-60 shrink-0 flex-col border-r border-line bg-panel">
         <div className="flex items-center gap-2.5 px-5 pb-4 pt-5">
-          <img src="/logo.svg" className="h-7 w-7" alt="" />
+          <img src="logo.svg" className="h-7 w-7" alt="" />
           <span className="text-[17px] font-semibold tracking-tight text-white">Keepers</span>
         </div>
         <nav className="space-y-0.5 px-3">

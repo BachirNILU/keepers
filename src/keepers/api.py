@@ -80,8 +80,9 @@ def login(token: str) -> RedirectResponse:
     lib()
     if not secrets.compare_digest(token, state.token):
         raise HTTPException(401, "This link is not valid. Use the one printed by `keepers`.")
-    resp = RedirectResponse("/", status_code=303)
-    resp.set_cookie(COOKIE, state.token, httponly=True, samesite="strict", max_age=30 * 86400)
+    resp = RedirectResponse("../", status_code=303)  # relative: works under a proxy path too
+    # No Path: the browser scopes the cookie to this app's api/ folder, not the whole host
+    resp.set_cookie(COOKIE, state.token, path=None, httponly=True, samesite="strict", max_age=30 * 86400)
     return resp
 
 

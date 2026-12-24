@@ -52,13 +52,17 @@ git clone https://github.com/BachirNILU/keepers && cd keepers
 uv sync --all-extras && uv run keepers
 ```
 
-**On a remote machine or a shared server** (JupyterHub, a lab workstation):
+**On JupyterHub** (or any server with a proxy in front):
 
 ```bash
 keepers --no-browser --port 8790
 ```
 
-Then forward the port to your laptop (`ssh -L 8790:localhost:8790 you@server`) and open the link it printed.
+Keepers prints a second link that starts with `/user/<you>/proxy/8790/`. Open your hub's address
+followed by that link, for example `https://your-hub/user/<you>/proxy/8790/api/login?token=…`.
+
+**On a remote machine over SSH:** start it the same way, forward the port
+(`ssh -L 8790:localhost:8790 you@server`), and open the first link it printed.
 </details>
 
 ## Culling, the fast way
@@ -91,7 +95,7 @@ Search understands focal lengths (`85mm`), apertures (`f/2`), ISO, years, months
 3. Your client hearts their favourites and presses **Send my choice**.
 4. **Export** writes those photos to a folder, with GPS removed. Nothing can be exported before the client has chosen.
 
-The link works for anyone who can reach your computer. On the same network, start Keepers with `keepers --host 0.0.0.0`. For clients elsewhere, put it behind a tunnel you trust.
+The link works for anyone who can reach your computer. On the same network, start Keepers with `keepers --host 0.0.0.0`. For clients elsewhere, put it behind a tunnel you trust. Behind JupyterHub, clients would have to log in to the hub, so share from your own computer instead.
 
 ## Add AI text (optional)
 

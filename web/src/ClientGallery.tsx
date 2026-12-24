@@ -7,7 +7,7 @@ import { Button } from "./ui";
 
 export function ClientGallery({ token }: { token: string }) {
   const qc = useQueryClient();
-  const url = `/api/client/${token}`;
+  const url = `api/client/${token}`;
   const g = useQuery({ queryKey: ["client", token], queryFn: () => api<Gallery>(url), retry: false });
   const [picks, setPicks] = useState<Set<number>>(new Set());
   const [open, setOpen] = useState<number | null>(null);

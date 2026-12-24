@@ -112,3 +112,13 @@ def test_open_is_the_default_command(monkeypatch):
     for argv in ([], ["~/shoot"], ["--no-browser", "--port", "8790"]):
         cli.main(argv)
     assert seen == [(None, None, None, False), ("~/shoot", None, None, False), (None, None, 8790, True)]
+
+
+def test_works_under_a_proxy_path(owner):
+    resp = TestClient(api.app).get(f"/api/login?token={api.state.token}", follow_redirects=False)
+    assert resp.headers["location"] == "../"  # back to wherever the app is mounted
+    assert "path=/;" not in resp.headers["set-cookie"].lower()  # not sent to other apps on the host
+    index = api.STATIC / "index.html"
+    if index.exists():
+        html = index.read_text()
+        assert 'src="/' not in html and 'href="/' not in html

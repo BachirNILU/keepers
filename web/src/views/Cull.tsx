@@ -18,13 +18,13 @@ const FILTERS: { id: Filter; label: string }[] = [
 ];
 
 export function usePhotos(folder: string | null) {
-  return useQuery({ queryKey: ["photos", folder], queryFn: () => api<Photo[]>(`/api/photos?folder=${encodeURIComponent(folder!)}`), enabled: !!folder });
+  return useQuery({ queryKey: ["photos", folder], queryFn: () => api<Photo[]>(`api/photos?folder=${encodeURIComponent(folder!)}`), enabled: !!folder });
 }
 
 export function useUpdate(folder: string | null) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, body }: { id: number; body: Record<string, unknown> }) => api<Photo>(`/api/photos/${id}`, { method: "PATCH", json: body }),
+    mutationFn: ({ id, body }: { id: number; body: Record<string, unknown> }) => api<Photo>(`api/photos/${id}`, { method: "PATCH", json: body }),
     onMutate: ({ id, body }) => {
       qc.setQueryData<Photo[]>(["photos", folder], (old) =>
         old?.map((p) => (p.id === id ? { ...p, ...body, decision: body.clear_decision ? null : ((body.decision as Photo["decision"]) ?? p.decision) } : p)),
@@ -117,8 +117,8 @@ export function Cull({ folder, onImport }: { folder: Folder | null; onImport: ()
     const all = photos.data ?? [];
     const keep = all.filter((p) => !p.decision && p.suggestion === "keep").map((p) => p.id);
     const drop = all.filter((p) => !p.decision && p.suggestion === "reject").map((p) => p.id);
-    await api("/api/photos/bulk", { method: "POST", json: { ids: keep, decision: "pick" } });
-    await api("/api/photos/bulk", { method: "POST", json: { ids: drop, decision: "reject" } });
+    await api("api/photos/bulk", { method: "POST", json: { ids: keep, decision: "pick" } });
+    await api("api/photos/bulk", { method: "POST", json: { ids: drop, decision: "reject" } });
     qc.invalidateQueries({ queryKey: ["photos"] });
     qc.invalidateQueries({ queryKey: ["folders"] });
   };
@@ -252,7 +252,7 @@ export function Cull({ folder, onImport }: { folder: Folder | null; onImport: ()
                 <Button
                   tone="primary"
                   onClick={async () => {
-                    const r = await api<{ written: number }>("/api/xmp", { method: "POST", json: { folder: folder.folder } });
+                    const r = await api<{ written: number }>("api/xmp", { method: "POST", json: { folder: folder.folder } });
                     setWritten(r.written);
                     qc.invalidateQueries({ queryKey: ["photos"] });
                   }}

@@ -1,5 +1,6 @@
 import argparse
 import json
+import os
 import sys
 import threading
 import time
@@ -69,8 +70,11 @@ def serve(folder: str | None, host: str | None, port: int | None, no_browser: bo
     api.lib()
     url = f"http://{'127.0.0.1' if host == '0.0.0.0' else host}:{port}"
     link = f"{url}/api/login?token={api.state.token}"
-    print(f"\n  Keepers {__version__} is running.\n\n  Open: {link}\n\n  Library: {s.home}\n"
-          "  Stop with Ctrl+C.\n")  # fmt: skip
+    print(f"\n  Keepers {__version__} is running.\n\n  Open: {link}\n")
+    if hub := os.environ.get("JUPYTERHUB_SERVICE_PREFIX"):
+        path = f"{hub}proxy/{port}/api/login?token={api.state.token}"
+        print(f"  On JupyterHub, open your hub's address followed by:\n  {path}\n")
+    print(f"  Library: {s.home}\n  Stop with Ctrl+C.\n")
     if folder:
         from keepers import ingest
 

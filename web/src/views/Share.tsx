@@ -11,11 +11,11 @@ export function Share({ folder }: { folder: Folder | null }) {
   const [story, setStory] = useState<Photo[]>([]);
   const [drag, setDrag] = useState<number | null>(null);
   const [creating, setCreating] = useState(false);
-  const galleries = useQuery({ queryKey: ["galleries"], queryFn: () => api<Gallery[]>("/api/galleries"), refetchInterval: 5000 });
+  const galleries = useQuery({ queryKey: ["galleries"], queryFn: () => api<Gallery[]>("api/galleries"), refetchInterval: 5000 });
 
   const propose = async () => {
     const q = folder ? `&folder=${encodeURIComponent(folder.folder)}` : "";
-    setStory(await api<Photo[]>(`/api/story?count=${count}${q}`));
+    setStory(await api<Photo[]>(`api/story?count=${count}${q}`));
   };
   const drop = (to: number) => {
     if (drag === null) return;
@@ -109,7 +109,7 @@ function GalleryRow({ g, onChange }: { g: Gallery; onChange: () => void }) {
   const [copied, setCopied] = useState(false);
   const [exported, setExported] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const link = `${location.origin}/g/${g.token}`;
+  const link = new URL(`g/${g.token}`, document.baseURI).href;
   const picks = g.photos.filter((p) => p.client_pick).length;
   const tone = { draft: "zinc", sent: "accent", chosen: "keep", exported: "zinc" } as const;
   const label = { draft: "draft", sent: "waiting for client", chosen: `client chose ${picks}`, exported: "exported" };
@@ -138,7 +138,7 @@ function GalleryRow({ g, onChange }: { g: Gallery; onChange: () => void }) {
             onClick={async () => {
               setError("");
               try {
-                const r = await api<{ folder: string; files: string[] }>(`/api/galleries/${g.id}/export`, { method: "POST", json: {} });
+                const r = await api<{ folder: string; files: string[] }>(`api/galleries/${g.id}/export`, { method: "POST", json: {} });
                 setExported(`${plural(r.files.length, "photo")} saved to ${r.folder}`);
                 onChange();
               } catch (e) {
@@ -190,7 +190,7 @@ function NewGallery({ photos, onClose, onCreated }: { photos: Photo[]; onClose: 
           tone="primary"
           disabled={!name.trim() || !client.trim()}
           onClick={async () => {
-            await api("/api/galleries", { method: "POST", json: { name, client, message, photo_ids: photos.map((p) => p.id) } });
+            await api("api/galleries", { method: "POST", json: { name, client, message, photo_ids: photos.map((p) => p.id) } });
             onCreated();
           }}
         >

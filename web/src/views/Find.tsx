@@ -22,7 +22,7 @@ export function Find({ visual }: { visual: boolean }) {
     const t = setTimeout(() => setQuery(q.trim()), 250);
     return () => clearTimeout(t);
   }, [q]);
-  const found = useQuery({ queryKey: ["search", query], queryFn: () => api<Result>(`/api/search?q=${encodeURIComponent(query)}`), enabled: !!query });
+  const found = useQuery({ queryKey: ["search", query], queryFn: () => api<Result>(`api/search?q=${encodeURIComponent(query)}`), enabled: !!query });
 
   return (
     <div className="flex h-full flex-col">

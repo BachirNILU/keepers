@@ -28,8 +28,8 @@ interface Event {
 const pct = (x: number | null) => (x === null ? "–" : `${Math.round(x * 100)} %`);
 
 export function QualityView() {
-  const q = useQuery({ queryKey: ["quality"], queryFn: () => api<QualityData>("/api/quality") });
-  const events = useQuery({ queryKey: ["events"], queryFn: () => api<Event[]>("/api/events") });
+  const q = useQuery({ queryKey: ["quality"], queryFn: () => api<QualityData>("api/quality") });
+  const events = useQuery({ queryKey: ["events"], queryFn: () => api<Event[]>("api/events") });
   if (!q.data) return null;
   const a = q.data.agreement;
   return (

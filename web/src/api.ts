@@ -115,5 +115,5 @@ export async function api<T>(path: string, init?: RequestInit & { json?: unknown
   return res.json() as Promise<T>;
 }
 
-export const thumb = (id: number) => `/api/photos/${id}/thumb`;
-export const preview = (id: number) => `/api/photos/${id}/preview`;
+export const thumb = (id: number) => `api/photos/${id}/thumb`;
+export const preview = (id: number) => `api/photos/${id}/preview`;

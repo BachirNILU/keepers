@@ -4,6 +4,7 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  base: "./",
   build: { outDir: "../src/keepers/static", emptyOutDir: true },
   server: { proxy: { "/api": "http://127.0.0.1:8765" } },
 });
