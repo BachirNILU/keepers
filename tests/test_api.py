@@ -1,0 +1,112 @@
+import time
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from PIL import ExifTags, Image
+
+from keepers import api
+
+
+def wait(client: TestClient) -> dict:
+    for _ in range(300):
+        job = client.get("/api/job").json()
+        if not job["running"]:
+            return job
+        time.sleep(0.1)
+    raise TimeoutError
+
+
+@pytest.fixture(scope="module")
+def owner(shoot) -> TestClient:
+    client = TestClient(api.app)
+    api.lib()
+    assert client.get(f"/api/login?token={api.state.token}", follow_redirects=False).status_code == 303
+    client.post("/api/scan", json={"folder": str(shoot)})
+    assert "error" not in wait(client)
+    return client
+
+
+def test_everything_but_health_and_login_needs_the_owner(owner):
+    stranger = TestClient(api.app)
+    assert stranger.get("/api/health").status_code == 200
+    for path in ("/api/status", "/api/folders", "/api/photos?folder=x", "/api/photos/1/preview",
+                 "/api/search?q=x", "/api/galleries", "/api/events"):  # fmt: skip
+        assert stranger.get(path).status_code == 401, path
+    assert stranger.get("/api/login?token=wrong").status_code == 401
+
+
+def test_cull_then_apply_writes_sidecars_only(owner, shoot):
+    folder = owner.get("/api/folders").json()[0]["folder"]
+    photos = owner.get("/api/photos", params={"folder": folder}).json()
+    keep, drop = photos[0]["id"], photos[1]["id"]
+    owner.patch(f"/api/photos/{keep}", json={"decision": "pick", "rating": 4})
+    owner.patch(f"/api/photos/{drop}", json={"decision": "reject"})
+    assert not list(shoot.glob("*.xmp"))  # nothing written before Apply
+    assert owner.post("/api/xmp", json={"folder": folder}).json()["written"] == 2
+    assert len(list(shoot.glob("*.xmp"))) == 2
+    events = [e["action"] for e in owner.get("/api/events").json()]
+    assert {"scan", "photo.update", "xmp.write"} <= set(events)
+
+
+def test_a_client_sees_one_gallery_and_chooses_before_any_export(owner, tmp_path):
+    folder = owner.get("/api/folders").json()[0]["folder"]
+    ids = [p["id"] for p in owner.get("/api/photos", params={"folder": folder}).json()]
+    with_gps = [p["id"] for p in owner.get("/api/photos", params={"folder": folder}).json() if p["has_gps"]]
+    chosen = with_gps[:2]
+    g = owner.post(
+        "/api/galleries", json={"name": "Lofoten", "client": "Ada", "photo_ids": chosen + ids[:1]}
+    ).json()
+    client = TestClient(api.app)  # no owner cookie
+    view = client.get(f"/api/client/{g['token']}").json()
+    assert view["status"] == "sent" and len(view["photos"]) == 3
+    assert client.get(f"/api/client/{g['token']}/photos/{chosen[0]}").status_code == 200
+    outsider = next(i for i in ids if i not in chosen + ids[:1])
+    assert client.get(f"/api/client/{g['token']}/photos/{outsider}").status_code == 404
+    assert client.post(f"/api/client/{g['token']}/picks", json={"photo_ids": [outsider]}).status_code == 403
+    assert client.get("/api/status").status_code == 401
+
+    out = tmp_path / "export"
+    assert owner.post(f"/api/galleries/{g['id']}/export", json={"folder": str(out)}).status_code == 409
+    client.post(f"/api/client/{g['token']}/picks", json={"photo_ids": chosen})
+    files = owner.post(f"/api/galleries/{g['id']}/export", json={"folder": str(out)}).json()["files"]
+    assert len(files) == 2
+    for f in files:
+        exif = Image.open(out / f).getexif()
+        assert not exif.get_ifd(ExifTags.IFD.GPSInfo)  # the position never leaves
+        assert exif.get(ExifTags.Base.Model) == "Keepers Demo X1"  # the rest of EXIF does
+
+
+def test_story_has_no_near_duplicates(owner):
+    from keepers import quality
+
+    story = owner.get("/api/story", params={"count": 8}).json()
+    assert 3 <= len(story) <= 8 and all(p["story_reason"] for p in story)
+    photos = {
+        p["id"]: p
+        for p in owner.get(
+            "/api/photos", params={"folder": owner.get("/api/folders").json()[0]["folder"]}
+        ).json()
+    }
+    hashes = [api.lib().photo(p["id"])["phash"] for p in story]
+    assert all(quality.distance(a, b) > 6 for i, a in enumerate(hashes) for b in hashes[i + 1 :])
+    assert all(photos[p["id"]]["suggestion"] != "reject" for p in story)
+
+
+def test_search_understands_settings(owner):
+    out = owner.get("/api/search", params={"q": "85mm photos from september 2026"}).json()
+    assert out["understood"] == ["85 mm", "2026", "September"] and out["text"] == ""
+    assert out["results"] and all(abs(r["focal_length"] - 85) <= 2 for r in out["results"])
+    words = owner.get("/api/search", params={"q": "cabin"}).json()  # no captions yet, no visual index
+    assert words["results"] == [] and words["text"] == "cabin"
+
+
+def test_models_are_optional(owner):
+    assert owner.post("/api/ask", json={"question": "which lens?"}).status_code == 409
+    assert owner.post("/api/describe", json={"ids": [1]}).status_code == 409
+
+
+def test_web_app_or_a_helpful_page(owner):
+    r = owner.get("/g/some-token")
+    assert r.status_code in (200, 503) and "Keepers" in r.text
+    assert Path(api.STATIC).name == "static"
