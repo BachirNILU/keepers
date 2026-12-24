@@ -28,7 +28,6 @@ dependencies = [
     "httpx>=0.29",
     "openai>=3.76",
     "mcp>=2.4",
-    "opentelemetry-sdk>=1.46",
 ]
 
 [project.optional-dependencies]
@@ -58,7 +57,7 @@ artifacts = ["src/keepers/static/**"]
 include = ["src", "web", "tests", "hatch_build.py", "README.md", "LICENSE"]
 exclude = ["web/node_modules", "web/dist"]
 
-[tool.hatch.build.hooks.custom]
+[tool.hatch.build.targets.wheel.hooks.custom]
 path = "hatch_build.py"
 
 [tool.ruff]

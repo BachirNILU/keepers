@@ -235,6 +235,7 @@ def update_photo(photo_id: int, body: PhotoUpdate, library: Owner) -> dict:
         fields["decision"] = None
     if "decision" in fields:
         fields["decided_at"] = now()
+        fields["decision_source"] = "you" if fields["decision"] else None
     if body.approve_description:
         fields["description_status"] = "approved"
         fields["flagged"] = None
@@ -258,7 +259,7 @@ class Bulk(BaseModel):
 @app.post("/api/photos/bulk")
 def bulk(body: Bulk, library: Owner) -> dict:
     for pid in body.ids:
-        library.update(pid, decision=body.decision, decided_at=now())
+        library.update(pid, decision=body.decision, decided_at=now(), decision_source="accepted")
     library.log("owner", "photo.bulk", ids=len(body.ids), decision=body.decision)
     return {"updated": len(body.ids)}
 
@@ -342,7 +343,7 @@ def describe(body: Describe, library: Owner) -> dict:
 @app.get("/api/search")
 def find(q: str, library: Owner) -> dict:
     start = time.perf_counter()
-    out = search.search(library, q)
+    out = search.search(library, q, visual=config().visual_search)
     out["ms"] = round((time.perf_counter() - start) * 1000)
     return out
 
@@ -485,11 +486,14 @@ if (STATIC / "assets").is_dir():
     app.mount("/assets", StaticFiles(directory=STATIC / "assets"), name="assets")
 
 
-@app.get("/{path:path}", include_in_schema=False)
-def spa(path: str) -> HTMLResponse:
+@app.get("/{path:path}", include_in_schema=False, response_model=None)
+def spa(path: str) -> HTMLResponse | FileResponse:
     index = STATIC / "index.html"
     if path.startswith("api/"):
         raise HTTPException(404)
+    file = (STATIC / path).resolve()
+    if path and file.is_file() and file.is_relative_to(STATIC.resolve()):
+        return FileResponse(file)  # type: ignore[return-value]
     if not index.exists():
         return HTMLResponse("<h1>Keepers</h1><p>The web interface isn't built. Run "
                             "<code>make web</code> or install a release.</p>", status_code=503)  # fmt: skip

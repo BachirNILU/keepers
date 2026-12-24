@@ -9,7 +9,8 @@ from keepers.library import Library
 
 IMAGE_MODEL = "Qdrant/clip-ViT-B-32-vision"
 TEXT_MODEL = "Qdrant/clip-ViT-B-32-text"
-MIN_SIMILARITY = 0.2
+MIN_SIMILARITY = 0.25  # CLIP cosine: matches score ~0.27-0.32, unrelated text ~0.20-0.23
+MAX_GAP = 0.04  # and stay close to the best match, so a weak query doesn't return everything
 
 
 def available() -> bool:
@@ -64,7 +65,8 @@ def rank(lib: Library, ids: list[int], query: str) -> list[tuple[int, float]]:
     keys = list(vecs)
     sims = np.stack([vecs[k] for k in keys]) @ text(query)
     order = np.argsort(-sims)
-    return [(keys[i], float(sims[i])) for i in order if sims[i] >= MIN_SIMILARITY]
+    cut = max(MIN_SIMILARITY, float(sims[order[0]]) - MAX_GAP)
+    return [(keys[i], float(sims[i])) for i in order if sims[i] >= cut]
 
 
 def missing(lib: Library, folder: str) -> list[dict]:

@@ -1,30 +1,9 @@
-import time
 from pathlib import Path
 
-import pytest
 from fastapi.testclient import TestClient
 from PIL import ExifTags, Image
 
 from keepers import api
-
-
-def wait(client: TestClient) -> dict:
-    for _ in range(300):
-        job = client.get("/api/job").json()
-        if not job["running"]:
-            return job
-        time.sleep(0.1)
-    raise TimeoutError
-
-
-@pytest.fixture(scope="module")
-def owner(shoot) -> TestClient:
-    client = TestClient(api.app)
-    api.lib()
-    assert client.get(f"/api/login?token={api.state.token}", follow_redirects=False).status_code == 303
-    client.post("/api/scan", json={"folder": str(shoot)})
-    assert "error" not in wait(client)
-    return client
 
 
 def test_everything_but_health_and_login_needs_the_owner(owner):
@@ -110,3 +89,26 @@ def test_web_app_or_a_helpful_page(owner):
     r = owner.get("/g/some-token")
     assert r.status_code in (200, 503) and "Keepers" in r.text
     assert Path(api.STATIC).name == "static"
+
+
+def test_agreement_counts_only_your_own_decisions(owner):
+    folder = owner.get("/api/folders").json()[0]["folder"]
+    photos = owner.get("/api/photos", params={"folder": folder}).json()
+    before = owner.get("/api/quality").json()["agreement"]["decisions"]
+    undecided = [p["id"] for p in photos if not p["decision"]]
+    owner.post("/api/photos/bulk", json={"ids": undecided, "decision": "pick"})
+    assert (
+        owner.get("/api/quality").json()["agreement"]["decisions"] == before
+    )  # accepted in bulk: not counted
+    owner.patch(f"/api/photos/{undecided[0]}", json={"decision": "reject"})
+    assert owner.get("/api/quality").json()["agreement"]["decisions"] == before + 1
+
+
+def test_open_is_the_default_command(monkeypatch):
+    from keepers import cli
+
+    seen = []
+    monkeypatch.setattr(cli, "serve", lambda *a: seen.append(a))
+    for argv in ([], ["~/shoot"], ["--no-browser", "--port", "8790"]):
+        cli.main(argv)
+    assert seen == [(None, None, None, False), ("~/shoot", None, None, False), (None, None, 8790, True)]

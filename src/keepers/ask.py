@@ -9,6 +9,7 @@ from openai.types.chat import ChatCompletionFunctionToolParam
 from pydantic import BaseModel, Field, ValidationError
 
 from keepers import search
+from keepers.config import settings
 from keepers.library import Library
 
 MAX_STEPS = 5
@@ -68,7 +69,7 @@ def run_tool(lib: Library, name: str, raw: str) -> tuple[str, list[int]]:
             return json.dumps(library_stats(lib, StatsArgs.model_validate_json(raw or "{}"))), []
         if name == "search_photos":
             a = SearchArgs.model_validate_json(raw or "{}")
-            found = search.search(lib, a.query, limit=a.limit)["results"]
+            found = search.search(lib, a.query, limit=a.limit, visual=settings().visual_search)["results"]
             slim = [{k: p[k] for k in ("id", "name", "caption", "lens", "taken_at")} for p in found]
             return json.dumps(slim), [p["id"] for p in found]
     except ValidationError as err:

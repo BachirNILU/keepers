@@ -80,7 +80,9 @@ def bm25(query: list[str], docs: list[list[str]], k1: float = 1.5, b: float = 0.
     return scores
 
 
-def search(lib: Library, q: str, limit: int = 60, allowed: set[int] | None = None) -> dict:
+def search(
+    lib: Library, q: str, limit: int = 60, allowed: set[int] | None = None, visual: bool = True
+) -> dict:
     lenses = [r["lens"] for r in lib.rows("SELECT DISTINCT lens FROM photos WHERE lens IS NOT NULL")]
     query = parse(q, lenses)
     where = " AND ".join(["suggestion != 'error'", *query.sql])
@@ -101,8 +103,8 @@ def search(lib: Library, q: str, limit: int = 60, allowed: set[int] | None = Non
             ranks[rid] = ranks.get(rid, 0) + 1 / (RRF_K + rank + 1)
             hits = sorted({w for w in words if w in doc_text(rows[i]).lower()})
             why[rid].append("words: " + ", ".join(hits))
-        visual = embed.rank(lib, [r["id"] for r in rows], query.text)
-        for rank, (rid, sim) in enumerate(visual[:limit]):
+        looks = embed.rank(lib, [r["id"] for r in rows], query.text) if visual else []
+        for rank, (rid, sim) in enumerate(looks[:limit]):
             ranks[rid] = ranks.get(rid, 0) + 1 / (RRF_K + rank + 1)
             why[rid].append(f"looks like '{query.text}' ({sim:.2f})")
         ordered = sorted(ranks, key=lambda r: -ranks[r])
@@ -111,4 +113,4 @@ def search(lib: Library, q: str, limit: int = 60, allowed: set[int] | None = Non
     by_id = {r["id"]: r for r in rows}
     results = [{**by_id[i], "why": why[i] or ["matches the filters"]} for i in ordered[:limit]]
     return {"understood": query.understood, "text": query.text, "results": results,
-            "visual": embed.available()}  # fmt: skip
+            "visual": visual and embed.available()}  # fmt: skip

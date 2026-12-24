@@ -1,5 +1,6 @@
 import argparse
 import json
+import sys
 import threading
 import time
 import webbrowser
@@ -21,7 +22,10 @@ def main(argv: list[str] | None = None) -> None:
     scan.add_argument("folder")
     sub.add_parser("demo", help="draw a demo shoot and import it")
     sub.add_parser("mcp", help="run the read-only MCP server on stdio")
-    args = ap.parse_args(argv if argv is not None else None)
+    argv = sys.argv[1:] if argv is None else argv
+    if not argv or argv[0] not in (*sub.choices, "-h", "--help", "--version"):
+        argv = ["open", *argv]  # `keepers`, `keepers ~/shoot` and `keepers --port 8790` all mean open
+    args = ap.parse_args(argv)
 
     if args.command == "scan":
         report(Path(args.folder))
@@ -37,8 +41,7 @@ def main(argv: list[str] | None = None) -> None:
 
         mcp_main()
     else:
-        serve(getattr(args, "folder", None), getattr(args, "host", None), getattr(args, "port", None),
-              getattr(args, "no_browser", False))  # fmt: skip
+        serve(args.folder, args.host, args.port, args.no_browser)
 
 
 def report(folder: Path) -> None:

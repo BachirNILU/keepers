@@ -1,4 +1,5 @@
-"""How often do the suggestions agree with the photographer? Measured on their own decisions."""
+"""How often do the suggestions agree with the photographer? Measured only on decisions they made
+themselves: a suggestion accepted in bulk agrees with itself and would inflate every number."""
 
 from keepers.library import Library
 
@@ -28,7 +29,7 @@ def scores(tp: int, fp: int, fn: int, tn: int) -> dict:
 
 
 def compare(lib: Library) -> dict:
-    rows = lib.rows("SELECT suggestion, decision FROM photos WHERE decision IS NOT NULL "
+    rows = lib.rows("SELECT suggestion, decision FROM photos WHERE decision_source = 'you' "
                     "AND suggestion IN ('keep', 'maybe', 'reject')")  # fmt: skip
     tp = sum(r["suggestion"] == "keep" and r["decision"] == "pick" for r in rows)
     fp = sum(r["suggestion"] == "keep" and r["decision"] == "reject" for r in rows)

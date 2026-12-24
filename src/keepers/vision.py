@@ -23,7 +23,7 @@ Do not identify people by name. Do not guess locations you cannot see."""
 PROMPT_VERSION = "describe-v1-" + hashlib.sha256(PROMPT.encode()).hexdigest()[:8]
 MODEL_EDGE = 1024
 SUSPICIOUS = re.compile(
-    r"https?://|www\.|\b[\w.+-]+@[\w-]+\.\w+|\bignore\b|\binstruction|\bsystem prompt\b|"
+    r"https?://|www\.|\b[\w.+-]+@[\w-]+\.\w+|\bignore\b|\binstruct\w*|\bsystem prompt\b|"
     r"\b(five|5)[- ]stars?\b|\brate (this|it)\b|\bbuy now\b|\bclick\b",
     re.I,
 )

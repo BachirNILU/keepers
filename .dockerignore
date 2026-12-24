@@ -1,0 +1,8 @@
+.git
+.venv
+web/node_modules
+src/keepers/static
+**/__pycache__
+.env
+.env.*
+evals/results

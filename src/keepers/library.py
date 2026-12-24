@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS photos (
     sharpness REAL, highlights REAL, shadows REAL, brightness REAL, phash TEXT,
     burst INTEGER, burst_size INTEGER DEFAULT 1, duplicate_of INTEGER,
     suggestion TEXT, reasons TEXT DEFAULT '[]',
-    decision TEXT, rating INTEGER, decided_at TEXT,
+    decision TEXT, decision_source TEXT, rating INTEGER, decided_at TEXT,
     caption TEXT, alt_text TEXT, keywords TEXT DEFAULT '[]',
     described_by TEXT, description_status TEXT,
     flagged TEXT,
