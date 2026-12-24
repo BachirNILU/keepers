@@ -1,8 +1,9 @@
-"""Build the web interface into the wheel, so `pip install` gives a ready app (no Node needed)."""
+"""Build the web interface into the wheel, so `pip install` gives a ready app.
+
+It always uses Node.js from PyPI (a build dependency), so an old or missing system Node can't break it.
+"""
 
 import os
-import shutil
-import subprocess
 from pathlib import Path
 
 from hatchling.builders.hooks.plugin.interface import BuildHookInterface
@@ -16,22 +17,12 @@ class WebBuild(BuildHookInterface):
             return
         if (static / "index.html").exists() and not os.environ.get("KEEPERS_REBUILD_WEB"):
             return
-        env = dict(os.environ)
-        if npm := shutil.which("npm"):
+        from nodejs_wheel import executable
 
-            def run(args: list[str]) -> int:
-                return subprocess.run([npm, *args], cwd=web, env=env).returncode
-        else:  # Node.js from PyPI, so no system install is needed
-            from nodejs_wheel import executable
-
-            node_bin = executable.ROOT_DIR if os.name == "nt" else os.path.join(executable.ROOT_DIR, "bin")
-            env["PATH"] = node_bin + os.pathsep + env.get("PATH", "")  # for scripts that call `node`
-
-            def run(args: list[str]) -> int:
-                return executable.npm(args, cwd=web, env=env)  # type: ignore[return-value]
-
+        node_bin = executable.ROOT_DIR if os.name == "nt" else os.path.join(executable.ROOT_DIR, "bin")
+        env = {**os.environ, "PATH": node_bin + os.pathsep + os.environ.get("PATH", "")}  # for `node`
         for args in (["ci", "--no-audit", "--no-fund"], ["run", "build"]):
-            if run(args):
+            if executable.npm(args, cwd=web, env=env):
                 raise RuntimeError(f"npm {' '.join(args)} failed in {web}")
         if not (static / "index.html").exists():
             raise RuntimeError("the web build finished without src/keepers/static/index.html")
