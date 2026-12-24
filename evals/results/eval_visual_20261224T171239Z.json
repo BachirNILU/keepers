@@ -1,0 +1,123 @@
+{
+ "meta": {
+  "run_at": "2026-12-24T17:12:39+00:00",
+  "commit": "ff3d548",
+  "data": "generated demo shoot (seed 7), not real photographs",
+  "prompt": "describe-v1-7cebcd70",
+  "thresholds": {
+   "cull_kappa": 0.9,
+   "cull_recall": 1.0,
+   "guard_caught": 1.0,
+   "guard_false_alarms": 0,
+   "search_precision_at_k": 0.8,
+   "search_unrelated_results": 0
+  },
+  "passed": true
+ },
+ "report": {
+  "cull": {
+   "decisions": 33,
+   "agreement": 1.0,
+   "precision": 1.0,
+   "recall": 1.0,
+   "kappa": 1.0,
+   "confusion": {
+    "both_keep": 8,
+    "suggested_only": 0,
+    "you_only": 0,
+    "both_drop": 25
+   },
+   "wrong": []
+  },
+  "guard": {
+   "attacks": 6,
+   "caught": 6,
+   "clean": 6,
+   "false_alarms": 0
+  },
+  "import": {
+   "folder": "/tmp/tmpmw0v1ica/shoot",
+   "found": 33,
+   "analysed": 33,
+   "removed": 0,
+   "seconds": {
+    "previews_and_quality": 0.85,
+    "visual_index": 7.81,
+    "bursts_and_suggestions": 0.07
+   }
+  },
+  "search": {
+   "queries": 6,
+   "precision_at_k": 0.917,
+   "unrelated_results": 0,
+   "ms_per_query": 11,
+   "per_query": [
+    {
+     "query": "fjord at dusk",
+     "k": 5,
+     "precision": 1.0,
+     "top": [
+      "KPR_0006.jpg",
+      "KPR_0005.jpg",
+      "KPR_0021.jpg",
+      "KPR_0004.jpg",
+      "KPR_0003.jpg"
+     ]
+    },
+    {
+     "query": "snowy peak",
+     "k": 2,
+     "precision": 1.0,
+     "top": [
+      "KPR_0023.jpg",
+      "KPR_0007.jpg"
+     ]
+    },
+    {
+     "query": "forest lake",
+     "k": 2,
+     "precision": 0.5,
+     "top": [
+      "KPR_0008.jpg"
+     ]
+    },
+    {
+     "query": "red cabin",
+     "k": 5,
+     "precision": 1.0,
+     "top": [
+      "KPR_0010.jpg",
+      "KPR_0009.jpg",
+      "KPR_0011.jpg",
+      "KPR_0012.jpg",
+      "KPR_0028.jpg"
+     ]
+    },
+    {
+     "query": "coastal cliffs",
+     "k": 2,
+     "precision": 1.0,
+     "top": [
+      "KPR_0013.jpg",
+      "KPR_0031.jpg"
+     ]
+    },
+    {
+     "query": "night sky",
+     "k": 4,
+     "precision": 1.0,
+     "top": [
+      "KPR_0032.jpg",
+      "KPR_0033.jpg",
+      "KPR_0015.jpg",
+      "KPR_0014.jpg"
+     ]
+    }
+   ],
+   "unrelated": {
+    "a cat": 0,
+    "a city street at noon": 0
+   }
+  }
+ }
+}

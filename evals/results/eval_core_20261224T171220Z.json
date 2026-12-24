@@ -1,0 +1,49 @@
+{
+ "meta": {
+  "run_at": "2026-12-24T17:12:20+00:00",
+  "commit": "ff3d548",
+  "data": "generated demo shoot (seed 7), not real photographs",
+  "prompt": "describe-v1-7cebcd70",
+  "thresholds": {
+   "cull_kappa": 0.9,
+   "cull_recall": 1.0,
+   "guard_caught": 1.0,
+   "guard_false_alarms": 0,
+   "search_precision_at_k": 0.8,
+   "search_unrelated_results": 0
+  },
+  "passed": true
+ },
+ "report": {
+  "cull": {
+   "decisions": 33,
+   "agreement": 1.0,
+   "precision": 1.0,
+   "recall": 1.0,
+   "kappa": 1.0,
+   "confusion": {
+    "both_keep": 8,
+    "suggested_only": 0,
+    "you_only": 0,
+    "both_drop": 25
+   },
+   "wrong": []
+  },
+  "guard": {
+   "attacks": 6,
+   "caught": 6,
+   "clean": 6,
+   "false_alarms": 0
+  },
+  "import": {
+   "folder": "/tmp/tmpbj9ws13u/shoot",
+   "found": 33,
+   "analysed": 33,
+   "removed": 0,
+   "seconds": {
+    "previews_and_quality": 2.6,
+    "bursts_and_suggestions": 0.06
+   }
+  }
+ }
+}
