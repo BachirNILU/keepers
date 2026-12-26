@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUp, Loader2, MessageCircle, Wrench } from "lucide-react";
+import { ArrowUp, Loader2, MessageCircle, RotateCcw, Wrench } from "lucide-react";
 import { useState } from "react";
 import { api, type Status, thumb } from "../api";
+import { stored } from "../store";
 import { Button, Empty } from "../ui";
 
 interface Answer {
@@ -19,24 +20,34 @@ type Row = { value: string | number; photos: number };
 
 const STARTERS = ["Which lens do I keep most photos with?", "How many photos did I reject this year?", "Show me my best night shots"];
 
-export function Ask({ status, onSettings }: { status: Status; onSettings: () => void }) {
-  const [turns, setTurns] = useState<Turn[]>([]);
-  const [q, setQ] = useState("");
-  const [busy, setBusy] = useState(false);
-  const insights = useQuery({ queryKey: ["insights"], queryFn: () => api<Record<string, Row[]>>("api/insights") });
+const chat = stored<Turn[]>("ask", []);
+chat.set((turns) => turns.map((t) => (t.answer || t.error ? t : { ...t, error: "Interrupted by a reload. Ask again." })));
 
-  const send = async (question: string) => {
+// Lives outside the component, so an answer still arrives if you switch views while it runs.
+async function send(question: string) {
+  const history = chat
+    .get()
+    .filter((t) => t.answer)
+    .slice(-6)
+    .map((t) => ({ question: t.question, answer: t.answer!.answer }));
+  chat.set((t) => [...t, { question }]);
+  const finish = (patch: Partial<Turn>) => chat.set((t) => t.map((x, i) => (i === t.length - 1 ? { ...x, ...patch } : x)));
+  try {
+    finish({ answer: await api<Answer>("api/ask", { method: "POST", json: { question, history } }) });
+  } catch (e) {
+    finish({ error: (e as Error).message });
+  }
+}
+
+export function Ask({ status, onSettings }: { status: Status; onSettings: () => void }) {
+  const [turns] = chat.use();
+  const [q, setQ] = useState("");
+  const busy = turns.some((t) => !t.answer && !t.error);
+  const insights = useQuery({ queryKey: ["insights"], queryFn: () => api<Record<string, Row[]>>("api/insights") });
+  const ask = (question: string) => {
     if (!question.trim() || busy) return;
     setQ("");
-    setBusy(true);
-    setTurns((t) => [...t, { question }]);
-    try {
-      const answer = await api<Answer>("api/ask", { method: "POST", json: { question } });
-      setTurns((t) => t.map((x, i) => (i === t.length - 1 ? { ...x, answer } : x)));
-    } catch (e) {
-      setTurns((t) => t.map((x, i) => (i === t.length - 1 ? { ...x, error: (e as Error).message } : x)));
-    }
-    setBusy(false);
+    send(question.trim());
   };
 
   return (
@@ -73,6 +84,11 @@ export function Ask({ status, onSettings }: { status: Status; onSettings: () => 
               )}
             </div>
           ))}
+          {!!turns.length && !busy && (
+            <button onClick={() => chat.set([])} className="flex items-center gap-1.5 text-xs text-zinc-500 hover:text-zinc-300">
+              <RotateCcw size={12} /> New conversation
+            </button>
+          )}
         </div>
       </div>
       <div className="border-t border-line px-6 py-4">
@@ -89,13 +105,13 @@ export function Ask({ status, onSettings }: { status: Status; onSettings: () => 
               {!turns.length && (
                 <div className="mb-3 flex flex-wrap gap-2">
                   {STARTERS.map((s) => (
-                    <button key={s} onClick={() => send(s)} className="rounded-full border border-line px-3 py-1 text-xs text-zinc-400 hover:border-accent/50 hover:text-white">
+                    <button key={s} onClick={() => ask(s)} className="rounded-full border border-line px-3 py-1 text-xs text-zinc-400 hover:border-accent/50 hover:text-white">
                       {s}
                     </button>
                   ))}
                 </div>
               )}
-              <form className="relative" onSubmit={(e) => (e.preventDefault(), send(q))}>
+              <form className="relative" onSubmit={(e) => (e.preventDefault(), ask(q))}>
                 <input
                   value={q}
                   onChange={(e) => setQ(e.target.value)}

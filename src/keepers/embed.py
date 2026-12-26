@@ -9,7 +9,10 @@ from keepers.library import Library
 
 IMAGE_MODEL = "Qdrant/clip-ViT-B-32-vision"
 TEXT_MODEL = "Qdrant/clip-ViT-B-32-text"
-MIN_SIMILARITY = 0.25  # CLIP cosine: matches score ~0.27-0.32, unrelated text ~0.20-0.23
+# A photo matches when the query fits it better than a neutral caption does. Raw CLIP scores alone
+# don't work: on real photos true matches score 0.23-0.29 and misses up to 0.22 (see ADR 0004).
+NEUTRAL = "a photo"
+MIN_MARGIN = 0.01
 MAX_GAP = 0.04  # and stay close to the best match, so a weak query doesn't return everything
 
 
@@ -43,6 +46,7 @@ def images(paths: list[Path]) -> np.ndarray:
     return normalise(np.array(list(_image_model().embed([str(p) for p in paths])), dtype=np.float32))
 
 
+@lru_cache(maxsize=256)
 def text(query: str) -> np.ndarray:
     return normalise(np.array(next(iter(_text_model().embed([query]))), dtype=np.float32))
 
@@ -63,10 +67,13 @@ def rank(lib: Library, ids: list[int], query: str) -> list[tuple[int, float]]:
     if not vecs:
         return []
     keys = list(vecs)
-    sims = np.stack([vecs[k] for k in keys]) @ text(query)
+    images = np.stack([vecs[k] for k in keys])
+    sims, margins = images @ text(query), images @ text(query) - images @ text(NEUTRAL)
     order = np.argsort(-sims)
-    cut = max(MIN_SIMILARITY, float(sims[order[0]]) - MAX_GAP)
-    return [(keys[i], float(sims[i])) for i in order if sims[i] >= cut]
+    best = float(sims[order[0]])
+    return [
+        (keys[i], float(sims[i])) for i in order if margins[i] >= MIN_MARGIN and sims[i] >= best - MAX_GAP
+    ]
 
 
 def missing(lib: Library, folder: str) -> list[dict]:

@@ -197,6 +197,7 @@ export function Cull({ folder, onImport }: { folder: Folder | null; onImport: ()
                         focused={idx === focus}
                         onClick={() => setFocus(idx)}
                         onOpen={() => (setFocus(idx), setLoupe(true))}
+                        onDecide={(d) => (setFocus(idx), decide(p, d))}
                       />
                     );
                   })}
@@ -208,7 +209,8 @@ export function Cull({ folder, onImport }: { folder: Folder | null; onImport: ()
         <div className="h-20" />
       </div>
 
-      <footer className="flex items-center gap-5 border-t border-line px-6 py-2.5 text-xs text-zinc-500">
+      <footer className="flex items-center gap-5 whitespace-nowrap border-t border-line px-6 py-2.5 text-xs text-zinc-500">
+        <span>Hover a photo for ✓ / ✗, or</span>
         <span>
           <Kbd>P</Kbd> keep
         </span>
@@ -224,7 +226,7 @@ export function Cull({ folder, onImport }: { folder: Folder | null; onImport: ()
         <span>
           <Kbd>Enter</Kbd> view large, <Kbd>Z</Kbd> 100 %
         </span>
-        <span className="ml-auto">Originals are never changed. Decisions go to standard XMP files when you save.</span>
+        <span className="ml-auto">Originals are never changed.</span>
       </footer>
 
       {loupe && current && (
@@ -272,14 +274,32 @@ export function Cull({ folder, onImport }: { folder: Folder | null; onImport: ()
   );
 }
 
-function Tile({ p, focused, onClick, onOpen }: { p: Photo; focused: boolean; onClick: () => void; onOpen: () => void }) {
+interface TileProps {
+  p: Photo;
+  focused: boolean;
+  onClick: () => void;
+  onOpen: () => void;
+  onDecide: (d: Photo["decision"]) => void;
+}
+
+function Tile({ p, focused, onClick, onOpen, onDecide }: TileProps) {
   const dim = p.decision === "reject" ? "opacity-35" : "";
-  return (
+  const choice = (d: "pick" | "reject", label: string, icon: React.ReactNode, on: string) => (
     <button
+      onClick={(e) => (e.stopPropagation(), onDecide(d))}
+      title={p.decision === d ? "Undo" : label}
+      aria-label={label}
+      className={`rounded-full p-1.5 backdrop-blur transition ${p.decision === d ? on : "bg-black/60 text-white hover:bg-black/80"}`}
+    >
+      {icon}
+    </button>
+  );
+  return (
+    <div
       id={`tile-${p.id}`}
       onClick={onClick}
       onDoubleClick={onOpen}
-      className={`group relative overflow-hidden rounded-lg bg-raised outline-none transition ${
+      className={`group relative cursor-pointer overflow-hidden rounded-lg bg-raised transition ${
         focused ? "ring-2 ring-accent ring-offset-2 ring-offset-ink" : "ring-1 ring-line hover:ring-zinc-600"
       }`}
       style={{ width: TILE, height: TILE * 0.68 }}
@@ -306,11 +326,17 @@ function Tile({ p, focused, onClick, onOpen }: { p: Photo; focused: boolean; onC
           {p.decision === "pick" ? <Check size={12} strokeWidth={3} /> : <X size={12} strokeWidth={3} />}
         </div>
       )}
-      <div className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-black/80 to-transparent px-2 pb-1.5 pt-5 text-[11px] text-zinc-300 opacity-0 transition group-hover:opacity-100">
-        <span className="truncate">{p.name}</span>
+      <div
+        className={`absolute inset-x-0 bottom-0 flex items-center gap-1.5 bg-gradient-to-t from-black/85 to-transparent px-2 pb-1.5 pt-6 text-[11px] text-zinc-300 transition ${
+          focused ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+        }`}
+      >
+        {choice("pick", "Keep (P)", <Check size={13} strokeWidth={3} />, "bg-keep text-black")}
+        {choice("reject", "Reject (X)", <X size={13} strokeWidth={3} />, "bg-drop text-black")}
+        <span className="ml-1 truncate">{p.name}</span>
         {p.xmp_written_at && <Badge tone="keep">saved</Badge>}
       </div>
-    </button>
+    </div>
   );
 }
 

@@ -91,6 +91,16 @@ def test_the_agent_uses_tools_and_cannot_write(shoot, env):
     assert bad.startswith("error") and lib.row("SELECT COUNT(*) AS n FROM photos")["n"] > 0
 
 
+def test_follow_up_questions_see_the_conversation(env):
+    _, lib = env
+    seen: list = []
+    ask.ask(lib, fake_openai([answer("12 of them.")], seen), "fake", "And in 2025?",
+            [("How many picks with the 85mm?", "40 picks.")])  # fmt: skip
+    roles = [(m["role"], m["content"]) for m in seen[0]["messages"]]
+    assert roles[1:] == [("user", "How many picks with the 85mm?"), ("assistant", "40 picks."),
+                         ("user", "And in 2025?")]  # fmt: skip
+
+
 def test_kappa():
     assert agreement.kappa(10, 0, 0, 10) == 1.0
     assert agreement.kappa(5, 5, 5, 5) == 0.0

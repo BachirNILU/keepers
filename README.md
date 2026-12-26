@@ -13,7 +13,7 @@ Runs on your computer. Your originals are never changed.</p>
 - **Culls for you, and tells you why.** Keepers groups bursts, stars the sharpest frame of each, and flags soft, blown-out, too-dark and duplicate shots. Every suggestion comes with a reason you can check ("sharpest of 6, 3.1× the next with highlights intact"). You make the decision.
 - **Works with your editor.** Your decisions are saved as standard XMP sidecar files that Lightroom, Capture One, darktable and Bridge read. Nothing else on disk is touched.
 - **Finds photos by description.** Type "red cabin 85mm 2025" or "fog over water picks". Gear, dates and words are understood. With visual search on, Keepers also finds photos by what's in them.
-- **Writes captions, keywords and alt text** for your keepers with a local AI model, if you want that. You approve each one before it's saved.
+- **Writes captions, keywords and alt text** for the keepers you tick, with a local AI model, if you want that. You approve each one before it's saved.
 - **Answers questions** about your library: "Which lens do I keep most photos with?"
 - **Builds a story** of your best frames with no near-duplicates, and turns it into a private client gallery. Your client hearts their favourites; you export only those, with the GPS position removed.
 
@@ -71,6 +71,7 @@ followed by that link, for example `https://your-hub/user/<you>/proxy/8790/api/l
 
 | Key | |
 |---|---|
+| hover ✓ / ✗ | keep / reject with the mouse (click again to undo) |
 | <kbd>P</kbd> / <kbd>X</kbd> | keep / reject, and move on |
 | <kbd>U</kbd> | undo the decision |
 | arrows | move around |

@@ -2,6 +2,7 @@
 parameterised queries, so it can count and search but never write or run its own SQL."""
 
 import json
+from collections.abc import Sequence
 from typing import Literal
 
 from openai import OpenAI
@@ -77,8 +78,14 @@ def run_tool(lib: Library, name: str, raw: str) -> tuple[str, list[int]]:
     return "error: unknown tool", []
 
 
-def ask(lib: Library, client: OpenAI, model: str, question: str) -> dict:
-    messages: list = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": question}]
+def ask(
+    lib: Library, client: OpenAI, model: str, question: str, history: Sequence[tuple[str, str]] = ()
+) -> dict:
+    """`history` holds earlier (question, answer) pairs, so a follow-up like "and in 2025?" makes sense."""
+    messages: list = [{"role": "system", "content": SYSTEM}]
+    for q, a in history:
+        messages += [{"role": "user", "content": q}, {"role": "assistant", "content": a}]
+    messages.append({"role": "user", "content": question})
     steps, photos = [], []
     for _ in range(MAX_STEPS):
         resp = client.chat.completions.create(model=model, messages=messages, tools=TOOLS,

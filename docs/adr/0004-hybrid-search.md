@@ -5,9 +5,10 @@
 
 **Decision.** Parse filters out of the query and apply them in SQL before ranking. Rank the rest
 with BM25 over text fields and, optionally, CLIP image-text similarity. Fuse the two rankings
-with Reciprocal Rank Fusion (k = 60). Visual matches must reach 0.25 similarity and stay within
-0.04 of the best.
+with Reciprocal Rank Fusion (k = 60). A visual match must fit the query better than the neutral
+caption "a photo" (margin 0.01) and stay within 0.04 of the best match.
 
 **Consequences.** Filters are exact, ranking never wastes effort on excluded photos, and RRF needs
-no calibration between BM25 and cosine scores. The similarity cut-offs were set on the generated
-shoot and `evals/run.py --visual` checks them; they may need tuning on real libraries.
+no calibration between BM25 and cosine scores. A first version used a fixed similarity floor
+(0.25) set on the generated shoot; on real photos it hid true matches (which score 0.23-0.29), so
+the cut now compares each photo with a neutral caption instead. `evals/run.py --visual` checks it.

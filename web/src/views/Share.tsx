@@ -3,12 +3,16 @@ import { Check, Copy, Download, GripVertical, Heart, Share2, Wand2, X } from "lu
 import { useState } from "react";
 import { api, type Folder, type Gallery, type Photo, thumb } from "../api";
 import { folderName, plural, when } from "../lib";
+import { stored } from "../store";
 import { Badge, Button, Dialog, Empty, Field, input } from "../ui";
+
+const storyCount = stored("story.count", 12);
+const draft = stored<Photo[]>("story", []);
 
 export function Share({ folder }: { folder: Folder | null }) {
   const qc = useQueryClient();
-  const [count, setCount] = useState(12);
-  const [story, setStory] = useState<Photo[]>([]);
+  const [count, setCount] = storyCount.use();
+  const [story, setStory] = draft.use();
   const [drag, setDrag] = useState<number | null>(null);
   const [creating, setCreating] = useState(false);
   const galleries = useQuery({ queryKey: ["galleries"], queryFn: () => api<Gallery[]>("api/galleries"), refetchInterval: 5000 });

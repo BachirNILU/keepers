@@ -349,8 +349,14 @@ def find(q: str, library: Owner) -> dict:
     return out
 
 
+class Exchange(BaseModel):
+    question: str = Field(max_length=500)
+    answer: str = Field(max_length=2000)
+
+
 class Question(BaseModel):
     question: str = Field(min_length=2, max_length=500)
+    history: list[Exchange] = Field(default_factory=list, max_length=6)
 
 
 @app.post("/api/ask")
@@ -358,7 +364,8 @@ def ask_library(body: Question, library: Owner) -> dict:
     s = config()
     start = time.perf_counter()
     try:
-        out = ask.ask(library, llm(s), s.chat_model, body.question)
+        history = [(e.question, e.answer) for e in body.history]
+        out = ask.ask(library, llm(s), s.chat_model, body.question, history)
     except HTTPException:
         raise
     except Exception as err:

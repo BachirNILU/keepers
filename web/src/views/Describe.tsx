@@ -13,12 +13,16 @@ export function Describe({ folder, status, onSettings }: { folder: Folder | null
   const todo = picks.filter((p) => !p.caption || p.description_status === "failed");
   const ready = picks.filter((p) => p.description_status === "suggested" || p.description_status === "edited");
   const [error, setError] = useState("");
+  const [selected, setSelected] = useState<Set<number>>(new Set());
   const update = useUpdate(folder?.folder ?? null);
+  const chosen = picks.filter((p) => selected.has(p.id));
+  const toggle = (id: number) => setSelected((s) => new Set(s.has(id) ? [...s].filter((x) => x !== id) : [...s, id]));
 
-  const start = async () => {
+  const start = async (ids: number[]) => {
     setError("");
     try {
-      await api("api/describe", { method: "POST", json: { ids: todo.map((p) => p.id) } });
+      await api("api/describe", { method: "POST", json: { ids } });
+      setSelected(new Set());
       qc.invalidateQueries({ queryKey: ["status"] });
     } catch (e) {
       setError((e as Error).message);
@@ -52,23 +56,55 @@ export function Describe({ folder, status, onSettings }: { folder: Folder | null
               Connect a vision model
             </Button>
           ) : (
-            <Button tone="primary" onClick={start} disabled={!todo.length || status.job.running}>
-              <Sparkles size={15} /> Describe {todo.length}
-            </Button>
+            <>
+              <Button onClick={() => start(todo.map((p) => p.id))} disabled={!todo.length || status.job.running} title="Every keeper without a description">
+                <Sparkles size={15} /> Describe all new ({todo.length})
+              </Button>
+              <Button tone="primary" onClick={() => start(chosen.map((p) => p.id))} disabled={!chosen.length || status.job.running}>
+                <Sparkles size={15} /> Describe selected ({chosen.length})
+              </Button>
+            </>
           )}
         </div>
       </header>
       {error && <p className="mx-6 mt-4 rounded-lg bg-drop/10 px-4 py-2 text-sm text-drop">{error}</p>}
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-6">
+        <div className="flex gap-4 text-xs text-zinc-500">
+          <span>Tick the photos to describe.</span>
+          <button className="hover:text-zinc-200" onClick={() => setSelected(new Set(picks.map((p) => p.id)))}>
+            Select all
+          </button>
+          <button className="hover:text-zinc-200" onClick={() => setSelected(new Set(todo.map((p) => p.id)))}>
+            Select not described
+          </button>
+          {!!selected.size && (
+            <button className="hover:text-zinc-200" onClick={() => setSelected(new Set())}>
+              Clear
+            </button>
+          )}
+        </div>
         {picks.map((p) => (
-          <Card key={p.id} p={p} onSave={(body) => update.mutate({ id: p.id, body })} />
+          <Card
+            key={`${p.id}-${p.described_by ?? ""}-${p.caption ?? ""}`}
+            p={p}
+            checked={selected.has(p.id)}
+            onCheck={() => toggle(p.id)}
+            onSave={(body) => update.mutate({ id: p.id, body })}
+          />
         ))}
       </div>
     </div>
   );
 }
 
-function Card({ p, onSave }: { p: Photo; onSave: (body: Record<string, unknown>) => void }) {
+interface CardProps {
+  p: Photo;
+  checked: boolean;
+  onCheck: () => void;
+  onSave: (body: Record<string, unknown>) => void;
+}
+
+function Card({ p, checked, onCheck, onSave }: CardProps) {
   const [caption, setCaption] = useState(p.caption ?? "");
   const [alt, setAlt] = useState(p.alt_text ?? "");
   const [keywords, setKeywords] = useState(p.keywords.join(", "));
@@ -83,7 +119,10 @@ function Card({ p, onSave }: { p: Photo; onSave: (body: Record<string, unknown>)
 
   return (
     <div className="fade-in flex gap-5 rounded-xl border border-line bg-panel p-4">
-      <img src={thumb(p.id)} className="h-36 w-52 shrink-0 rounded-lg object-cover" alt={p.alt_text ?? ""} />
+      <label className="relative h-36 w-52 shrink-0 cursor-pointer">
+        <img src={thumb(p.id)} className={`h-full w-full rounded-lg object-cover transition ${checked ? "ring-2 ring-accent" : ""}`} alt={p.alt_text ?? ""} />
+        <input type="checkbox" checked={checked} onChange={onCheck} className="absolute left-2 top-2 h-4 w-4 accent-[#f5a524]" aria-label={`Select ${p.name}`} />
+      </label>
       <div className="min-w-0 flex-1">
         <div className="mb-2 flex items-center gap-2">
           <span className="text-sm font-medium text-zinc-200">{p.name}</span>

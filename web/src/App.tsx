@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Aperture, BarChart3, FolderOpen, Images, Loader2, MessageCircle, Search, Settings2, Share2, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
+import { stored } from "./store";
 import { ApiError, api, type Folder, type Status } from "./api";
 import { folderName, plural } from "./lib";
 import { Ask } from "./views/Ask";
@@ -22,10 +23,13 @@ const VIEWS = [
 ] as const;
 export type View = (typeof VIEWS)[number]["id"];
 
+const currentView = stored<View>("view", "cull");
+const currentFolder = stored<string | null>("folder", null);
+
 export function App() {
   const qc = useQueryClient();
-  const [view, setView] = useState<View>("cull");
-  const [folder, setFolder] = useState<string | null>(null);
+  const [view, setView] = currentView.use();
+  const [folder, setFolder] = currentFolder.use();
   const [importing, setImporting] = useState(false);
   const [settings, setSettings] = useState(false);
   const status = useQuery({

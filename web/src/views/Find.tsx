@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, type Photo, thumb } from "../api";
+import { stored } from "../store";
 import { exposure, when } from "../lib";
 import { Badge } from "../ui";
 
@@ -15,9 +16,11 @@ interface Result {
 
 const EXAMPLES = ["red cabin", "85mm picks", "night sky september", "f/2 2026", "fog over water"];
 
+const lastSearch = stored("find", "");
+
 export function Find({ visual }: { visual: boolean }) {
-  const [q, setQ] = useState("");
-  const [query, setQuery] = useState("");
+  const [q, setQ] = lastSearch.use();
+  const [query, setQuery] = useState(q.trim());
   useEffect(() => {
     const t = setTimeout(() => setQuery(q.trim()), 250);
     return () => clearTimeout(t);

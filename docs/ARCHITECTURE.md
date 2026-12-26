@@ -85,9 +85,11 @@ three, and the agreement screen shows how well they match your own taste. See
 4. **Fuse** with Reciprocal Rank Fusion (k = 60), which needs no score calibration between the two.
 5. **Explain**: each result says why it matched.
 
-For the visual ranking, a photo must score at least 0.25 and within 0.04 of the best match. That
-keeps "a cat" from returning a fjord. These cut-offs were set on the generated demo shoot
-(matches 0.27-0.32, unrelated text 0.20-0.23), so check them on your own library.
+For the visual ranking, a photo is kept when the query fits it better than the neutral caption
+"a photo" does (margin of at least 0.01) and it scores within 0.04 of the best match. Raw scores
+alone don't separate well: on ten real sample photos (not in the repository) true matches scored
+0.23-0.29 and misses up to 0.22, while the margin was +0.014 to +0.062 for matches and at most
++0.009 for misses, on both real and generated images.
 See [ADR 0004](adr/0004-hybrid-search.md).
 
 ## AI text
