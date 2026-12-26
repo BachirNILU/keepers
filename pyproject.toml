@@ -28,10 +28,15 @@ dependencies = [
     "httpx>=0.29",
     "openai>=3.76",
     "mcp>=2.4",
+    # Intel Macs: newer versions ship no ready-made package, and building one needs Rust
+    "cryptography<49; sys_platform == 'darwin' and platform_machine == 'x86_64'",
 ]
 
 [project.optional-dependencies]
-raw = ["rawpy>=0.28"]
+raw = [  # rawpy 0.25 is the last with ready-made packages for Intel Macs
+    "rawpy>=0.28; sys_platform != 'darwin' or platform_machine != 'x86_64'",
+    "rawpy>=0.24,<0.26; sys_platform == 'darwin' and platform_machine == 'x86_64'",
+]
 search = ["fastembed>=0.10"]
 all = ["keepers[raw,search]"]
 
