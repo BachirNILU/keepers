@@ -1,10 +1,11 @@
-import { Check, ChevronLeft, ChevronRight, MapPin, Star, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, ExternalLink, MapPin, Star, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { type Photo, preview, thumb } from "../api";
+import { api, type Photo, preview, thumb } from "../api";
 import { exposure, when } from "../lib";
 import { Badge, Button, Kbd } from "../ui";
 
 interface Props {
+  photoshop?: boolean;
   photos: Photo[];
   index: number;
   burst: Photo[];
@@ -13,12 +14,22 @@ interface Props {
   onClose: () => void;
 }
 
-export function Loupe({ photos, index, burst, onIndex, onDecide, onClose }: Props) {
+export function Loupe({ photoshop, photos, index, burst, onIndex, onDecide, onClose }: Props) {
   const p = photos[index];
   const [zoom, setZoom] = useState<{ x: number; y: number } | null>(null);
   const img = useRef<HTMLImageElement>(null);
+  const [opened, setOpened] = useState("");
 
-  useEffect(() => setZoom(null), [index]);
+  useEffect(() => (setZoom(null), setOpened("")), [index]);
+  const openPhotoshop = async () => {
+    setOpened("Opening…");
+    try {
+      await api(`api/photos/${p.id}/photoshop`, { method: "POST" });
+      setOpened("Opened in Photoshop.");
+    } catch (e) {
+      setOpened((e as Error).message);
+    }
+  };
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
@@ -94,6 +105,14 @@ export function Loupe({ photos, index, burst, onIndex, onDecide, onClose }: Prop
         <p className="mb-5 text-xs text-zinc-500">
           {index + 1} of {photos.length} · {when(p.taken_at)}
         </p>
+        {photoshop && (
+          <div className="mb-5">
+            <Button onClick={openPhotoshop} className="w-full justify-center" title="Opens the original file. RAW files open in Camera Raw.">
+              <ExternalLink size={15} /> Open in Photoshop
+            </Button>
+            {opened && <p className="mt-1.5 text-xs text-zinc-500">{opened}</p>}
+          </div>
+        )}
 
         <div className="mb-5 grid grid-cols-2 gap-2">
           <Button tone={p.decision === "pick" ? "primary" : "subtle"} onClick={() => onDecide(p, "pick")} className="justify-center">

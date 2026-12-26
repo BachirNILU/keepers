@@ -2,13 +2,17 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronUp, Folder, Images, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { api } from "../api";
+import { plural } from "../lib";
 import { Button, Dialog, input } from "../ui";
 
 interface Listing {
   path: string;
   parent: string;
   folders: string[];
-  images: number;
+  photos: number;
+  more: boolean;
+  unsupported: number;
+  samples: string[];
 }
 
 export function ImportDialog({ onClose }: { onClose: () => void }) {
@@ -39,7 +43,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
           <ChevronUp size={15} />
         </Button>
       </div>
-      <div className="mb-4 h-64 overflow-y-auto rounded-lg border border-line bg-ink p-1">
+      <div className="mb-3 h-52 overflow-y-auto rounded-lg border border-line bg-ink p-1">
         {listing.error && <p className="p-3 text-sm text-drop">{(listing.error as Error).message}</p>}
         {listing.data?.folders.map((f) => (
           <button
@@ -50,15 +54,40 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
             <Folder size={15} className="text-zinc-500" /> {f}
           </button>
         ))}
-        {listing.data && !listing.data.folders.length && <p className="p-3 text-sm text-zinc-600">No subfolders.</p>}
+        {listing.data && !listing.data.folders.length && <p className="p-3 text-sm text-zinc-600">No subfolders. The photos in this folder are shown below.</p>}
       </div>
+      {listing.data && (
+        <div className="mb-4">
+          {listing.data.samples.length ? (
+            <div className="flex gap-2 overflow-hidden">
+              {listing.data.samples.map((f) => (
+                <img
+                  key={f}
+                  src={`api/browse/preview?path=${encodeURIComponent(f)}`}
+                  className="h-20 w-28 shrink-0 rounded-md bg-raised object-cover"
+                  alt=""
+                  title={f.slice(listing.data.path.length + 1)}
+                  onError={(e) => (e.currentTarget.style.visibility = "hidden")}
+                />
+              ))}
+            </div>
+          ) : (
+            <p className="text-sm text-zinc-500">No photos Keepers can read in this folder{listing.data.folders.length ? " or its subfolders" : ""}.</p>
+          )}
+          {!!listing.data.unsupported && (
+            <p className="mt-2 text-xs text-zinc-500">
+              {plural(listing.data.unsupported, "HEIC/HEIF photo")} here can't be read yet (an iPhone format). Export them as JPEG to include them.
+            </p>
+          )}
+        </div>
+      )}
       {error && <p className="mb-3 text-sm text-drop">{error}</p>}
       <div className="flex items-center gap-2">
         <Button tone="ghost" onClick={() => start("api/demo")} title="A generated shoot with bursts, soft frames and blown highlights">
           <Sparkles size={15} /> Try a demo shoot
         </Button>
-        <span className="ml-auto text-xs text-zinc-500">{listing.data ? `${listing.data.images} photos in this folder (subfolders included on import)` : ""}</span>
-        <Button tone="primary" disabled={!listing.data} onClick={() => start("api/scan", { folder: listing.data!.path })}>
+        <span className="ml-auto text-xs text-zinc-500">{listing.data ? `${plural(listing.data.photos, "photo")}${listing.data.more ? "+" : ""}, subfolders included` : ""}</span>
+        <Button tone="primary" disabled={!listing.data?.photos} onClick={() => start("api/scan", { folder: listing.data!.path })}>
           <Images size={15} /> Import this folder
         </Button>
       </div>

@@ -9,12 +9,12 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from openai import OpenAI
 from pydantic import BaseModel, Field
 
-from keepers import __version__, ask, embed, ingest, search, share, vision, xmp
+from keepers import __version__, apps, ask, embed, ingest, search, share, vision, xmp
 from keepers.config import Settings, settings
 from keepers.library import Library, now
 
@@ -92,7 +92,7 @@ def health() -> dict:
 
 
 @app.get("/api/status")
-def status(library: Owner) -> dict:
+def status(library: Owner, request: Request) -> dict:
     s = config()
     counts = library.row(
         "SELECT COUNT(*) AS photos, SUM(decision = 'pick') AS picks, SUM(decision = 'reject') AS rejects, "
@@ -102,7 +102,7 @@ def status(library: Owner) -> dict:
              "url": s.llm_url, "openai_url": s.openai_url, "has_key": bool(s.openai_api_key)}  # fmt: skip
     visual = s.visual_search and embed.available()
     return {"version": __version__, "counts": counts, "job": state.job, "visual_search": visual,
-            "model": model, "home": str(s.home)}  # fmt: skip
+            "model": model, "home": str(s.home), "photoshop": apps.usable(request)}  # fmt: skip
 
 
 class ModelSettings(BaseModel):
@@ -113,11 +113,11 @@ class ModelSettings(BaseModel):
 
 
 @app.put("/api/settings")
-def save_settings(body: ModelSettings, library: Owner) -> dict:
+def save_settings(body: ModelSettings, request: Request, library: Owner) -> dict:
     state.overrides.update(body.model_dump())
     (config().home / "config.json").write_text(json.dumps(state.overrides, indent=1))
     library.log("owner", "settings", **body.model_dump())
-    return status(library)
+    return status(library, request)
 
 
 @app.post("/api/settings/test")
@@ -158,11 +158,15 @@ def start_job(kind: str, work) -> dict:
                  "started": time.time()}  # fmt: skip
 
     def progress(stage: str, done: int, total: int) -> None:
+        if state.job.get("cancel"):
+            raise ingest.Cancelled
         state.job.update(stage=stage, done=done, total=total)
 
     def run() -> None:
         try:
             state.job["result"] = work(progress)
+        except ingest.Cancelled:
+            state.job["cancelled"] = True
         except Exception as err:
             state.job["error"] = str(err)
         finally:
@@ -200,6 +204,14 @@ def job(_: Owner) -> dict:
     return state.job
 
 
+@app.post("/api/job/cancel")
+def cancel_job(_: Owner) -> dict:
+    """Stop at the next photo. Photos already read are kept."""
+    if state.job.get("running"):
+        state.job["cancel"] = True
+    return state.job
+
+
 @app.get("/api/folders")
 def folders(library: Owner) -> list[dict]:
     return library.folders()
@@ -223,8 +235,20 @@ def browse(_: Owner, path: str = "~") -> dict:
     if not p.is_dir():
         raise HTTPException(404, "Not a folder")
     dirs = sorted(d.name for d in p.iterdir() if d.is_dir() and not d.name.startswith("."))[:300]
-    images = sum(1 for f in p.iterdir() if f.suffix.lower() in ingest.IMAGES | ingest.RAWS)
-    return {"path": str(p), "parent": str(p.parent), "folders": dirs, "images": images}
+    return {"path": str(p), "parent": str(p.parent), "folders": dirs, **ingest.survey(p)}
+
+
+@app.get("/api/browse/preview")
+def browse_preview(_: Owner, path: str) -> Response:
+    """A small preview of a photo in a folder you are about to import."""
+    p = Path(path).expanduser().resolve()
+    if not p.is_file() or p.suffix.lower() not in ingest.IMAGES | ingest.RAWS:
+        raise HTTPException(404, "Not a photo")
+    try:
+        data = ingest.small_preview(p)
+    except Exception as err:
+        raise HTTPException(422, f"Can't read this photo: {err}") from err
+    return Response(data, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600"})
 
 
 # --- photos ------------------------------------------------------------------------------------
@@ -293,6 +317,21 @@ def cached(photo_id: int, which: int) -> FileResponse:
     if not path.exists():
         raise HTTPException(404, "Preview not ready")
     return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=86400"})
+
+
+@app.post("/api/photos/{photo_id}/photoshop")
+def open_in_photoshop(photo_id: int, request: Request, library: Owner) -> dict:
+    p = library.photo(photo_id)
+    if not p:
+        raise HTTPException(404, "No such photo")
+    if not apps.usable(request):
+        raise HTTPException(409, "Photoshop can only be opened when Keepers runs on this computer.")
+    if not Path(p["path"]).exists():
+        raise HTTPException(404, "The original file has moved or was deleted.")
+    if not apps.open_in_photoshop(Path(p["path"])):
+        raise HTTPException(404, "Photoshop is not installed on this computer.")
+    library.log("owner", "photoshop", photo=photo_id)
+    return {"opened": True}
 
 
 @app.get("/api/photos/{photo_id}/thumb")

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUp, Loader2, MessageCircle, RotateCcw, Wrench } from "lucide-react";
+import { ArrowUp, Loader2, MessageCircle, RotateCcw, Square, Wrench } from "lucide-react";
 import { useState } from "react";
 import { api, type Status, thumb } from "../api";
 import { stored } from "../store";
@@ -32,12 +32,15 @@ async function send(question: string) {
     .map((t) => ({ question: t.question, answer: t.answer!.answer }));
   chat.set((t) => [...t, { question }]);
   const finish = (patch: Partial<Turn>) => chat.set((t) => t.map((x, i) => (i === t.length - 1 ? { ...x, ...patch } : x)));
+  running = new AbortController();
   try {
-    finish({ answer: await api<Answer>("api/ask", { method: "POST", json: { question, history } }) });
+    finish({ answer: await api<Answer>("api/ask", { method: "POST", json: { question, history }, signal: running.signal }) });
   } catch (e) {
-    finish({ error: (e as Error).message });
+    finish({ error: running.signal.aborted ? "Stopped." : (e as Error).message });
   }
 }
+
+let running = new AbortController();
 
 export function Ask({ status, onSettings }: { status: Status; onSettings: () => void }) {
   const [turns] = chat.use();
@@ -118,9 +121,15 @@ export function Ask({ status, onSettings }: { status: Status; onSettings: () => 
                   placeholder="Ask anything about your library…"
                   className="w-full rounded-xl border border-line bg-panel py-3 pl-4 pr-12 text-sm text-white outline-none placeholder:text-zinc-600 focus:border-accent/60"
                 />
-                <button disabled={busy || !q.trim()} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg bg-accent p-1.5 text-black disabled:opacity-30">
-                  <ArrowUp size={16} />
-                </button>
+                {busy ? (
+                  <button type="button" onClick={() => running.abort()} title="Stop" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg bg-zinc-200 p-1.5 text-black">
+                    <Square size={16} fill="currentColor" />
+                  </button>
+                ) : (
+                  <button disabled={!q.trim()} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg bg-accent p-1.5 text-black disabled:opacity-30">
+                    <ArrowUp size={16} />
+                  </button>
+                )}
               </form>
             </>
           )}

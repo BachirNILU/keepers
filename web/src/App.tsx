@@ -129,7 +129,7 @@ export function App() {
       </aside>
 
       <main className="relative min-w-0 flex-1">
-        {view === "cull" && <Cull folder={current} onImport={() => setImporting(true)} />}
+        {view === "cull" && <Cull folder={current} onImport={() => setImporting(true)} photoshop={status.data.photoshop} />}
         {view === "describe" && <Describe folder={current} status={status.data} onSettings={() => setSettings(true)} />}
         {view === "find" && <Find visual={status.data.visual_search} />}
         {view === "ask" && <Ask status={status.data} onSettings={() => setSettings(true)} />}
@@ -163,7 +163,15 @@ function JobBar({ job }: { job: Status["job"] }) {
         <Loader2 size={15} className="animate-spin text-accent" />
         <span className="flex-1 capitalize">{job.stage}</span>
         <span className="tabular-nums text-zinc-500">{job.total ? `${job.done}/${job.total}` : ""}</span>
+        <button
+          onClick={() => api("api/job/cancel", { method: "POST" })}
+          disabled={job.cancel}
+          className="rounded-md px-2 py-0.5 text-xs text-zinc-400 hover:bg-raised hover:text-white disabled:opacity-50"
+        >
+          {job.cancel ? "Stopping…" : "Cancel"}
+        </button>
       </div>
+      {job.cancel && job.kind === "import" && <p className="mb-2 text-xs text-zinc-500">Photos already read are kept. Import the folder again to continue.</p>}
       <div className="h-1.5 overflow-hidden rounded-full bg-raised">
         <div className="h-full rounded-full bg-accent transition-all" style={{ width: `${pct}%` }} />
       </div>

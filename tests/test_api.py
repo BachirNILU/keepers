@@ -158,3 +158,62 @@ def test_a_busy_port_gets_a_clear_message():
         busy.listen()
         with pytest.raises(SystemExit, match="already in use"):
             cli.main(["--no-browser", "--port", str(busy.getsockname()[1])])
+
+
+def test_import_dialog_counts_subfolders_and_shows_samples(owner, tmp_path):
+    (tmp_path / "day1" / "raw").mkdir(parents=True)
+    for i, folder in enumerate(["day1", "day1/raw", "day1/raw"]):
+        Image.new("RGB", (800, 600), (40 * i, 90, 120)).save(tmp_path / folder / f"p{i}.jpg")
+    (tmp_path / "day1" / "IMG_1.HEIC").write_bytes(b"x")
+    listing = owner.get("/api/browse", params={"path": str(tmp_path)}).json()
+    assert (listing["photos"], listing["unsupported"], listing["more"]) == (3, 1, False)
+    assert len(listing["samples"]) == 3
+    small = owner.get("/api/browse/preview", params={"path": listing["samples"][0]})
+    assert small.status_code == 200 and small.headers["content-type"] == "image/jpeg"
+    assert (
+        owner.get("/api/browse/preview", params={"path": str(tmp_path / "day1" / "IMG_1.HEIC")}).status_code
+        == 404
+    )
+
+
+def test_photoshop_only_opens_on_this_computer(owner, monkeypatch):
+    from keepers import apps
+
+    photo = owner.get("/api/photos", params={"folder": owner.get("/api/folders").json()[0]["folder"]}).json()[
+        0
+    ]
+    assert owner.get("/api/status").json()["photoshop"] is False  # the test client isn't a local browser
+    assert owner.post(f"/api/photos/{photo['id']}/photoshop").status_code == 409
+    monkeypatch.setattr(apps, "usable", lambda request: True)
+    monkeypatch.setattr(apps, "open_in_photoshop", lambda path: False)
+    assert "not installed" in owner.post(f"/api/photos/{photo['id']}/photoshop").json()["detail"]
+    opened: list = []
+    monkeypatch.setattr(apps, "open_in_photoshop", lambda path: opened.append(path) or True)
+    assert owner.post(f"/api/photos/{photo['id']}/photoshop").json() == {"opened": True} and opened
+
+
+def test_a_running_import_can_be_cancelled(tmp_path, monkeypatch):
+    import pytest
+
+    from keepers import ingest
+    from keepers.config import Settings
+    from keepers.library import Library
+
+    s = Settings(home=tmp_path / "home", visual_search=False)
+    s.cache.mkdir(parents=True)
+    lib = Library(s.db)
+    shoot = tmp_path / "shoot"
+    shoot.mkdir()
+    for i in range(12):
+        Image.new("RGB", (64, 48), (i * 20, 80, 90)).save(shoot / f"{i}.jpg")
+
+    def stop_after_three(stage, done, total):
+        if done >= 3:
+            raise ingest.Cancelled
+
+    with pytest.raises(ingest.Cancelled):
+        ingest.scan(shoot, lib, s, stop_after_three)
+    kept = lib.rows("SELECT id FROM photos")
+    assert len(kept) == 3  # photos read before stopping stay; the rest are forgotten
+    assert all(ingest.cache_paths(s.cache, r["id"])[1].exists() for r in kept)
+    assert ingest.scan(shoot, lib, s)["analysed"] == 9  # importing again continues

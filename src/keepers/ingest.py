@@ -17,6 +17,7 @@ from keepers.config import Settings
 from keepers.library import Library
 
 IMAGES = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".webp"}
+UNSUPPORTED = {".heic", ".heif", ".avif"}  # not readable yet; counted so the import dialog can say so
 RAWS = {".cr2", ".cr3", ".nef", ".arw", ".raf", ".dng", ".orf", ".rw2", ".pef", ".srw"}
 THUMB, PREVIEW = 480, 2048
 Progress = Callable[[str, int, int], None]
@@ -90,6 +91,10 @@ def analyse(path: Path, photo_id: int, cache: Path) -> dict:
     return {"width": width, "height": height, **asdict(q)}
 
 
+class Cancelled(Exception):
+    """Raised by a progress callback when the person stops the job."""
+
+
 def scan(folder: Path, lib: Library, s: Settings, progress: Progress | None = None) -> dict:
     """Add new or changed files, then regroup bursts for the whole folder."""
     folder = folder.expanduser().resolve()
@@ -100,7 +105,7 @@ def scan(folder: Path, lib: Library, s: Settings, progress: Progress | None = No
         r["path"]: r
         for r in lib.rows("SELECT id, path, mtime, suggestion FROM photos WHERE folder = ?", str(folder))
     }
-    todo = []
+    todo, new = [], set()
     for f in files:
         mtime = os.stat(f).st_mtime
         row = known.get(str(f))
@@ -111,6 +116,7 @@ def scan(folder: Path, lib: Library, s: Settings, progress: Progress | None = No
         if row:
             pid = row["id"]
         else:
+            new.add(f)
             pid = lib.execute(
                 "INSERT INTO photos (path, folder, name) VALUES (?, ?, ?)",
                 str(f),
@@ -122,16 +128,27 @@ def scan(folder: Path, lib: Library, s: Settings, progress: Progress | None = No
 
     start = time.perf_counter()
     done = 0
-    with ThreadPoolExecutor(max_workers=min(8, os.cpu_count() or 2)) as pool:
-        futures = {pool.submit(analyse, f, pid, s.cache): (f, pid) for f, pid in todo}
+    pool = ThreadPoolExecutor(max_workers=min(8, os.cpu_count() or 2))
+    futures = {pool.submit(analyse, f, pid, s.cache): (f, pid) for f, pid in todo}
+    try:
         for fut in futures:
             f, pid = futures[fut]
             try:
                 lib.update(pid, **fut.result())
             except Exception as err:
                 lib.update(pid, suggestion="error", reasons=[f"could not read: {err}"])
+            new.discard(f)
             done += 1
             report("previews and quality", done, len(todo))
+    except Cancelled:  # keep what was read, forget new photos that weren't
+        pool.shutdown(cancel_futures=True)
+        for f, pid in todo:
+            if f in new:
+                forget(lib, s.cache, pid)
+        regroup(folder, lib, s)
+        raise
+    finally:
+        pool.shutdown()
     timings["previews_and_quality"] = round(time.perf_counter() - start, 2)
 
     if s.visual_search and embed.available():
@@ -155,6 +172,33 @@ def scan(folder: Path, lib: Library, s: Settings, progress: Progress | None = No
               "removed": len(removed), "seconds": timings}  # fmt: skip
     lib.log("owner", "scan", **result)
     return result
+
+
+def survey(folder: Path, budget: float = 1.0, samples: int = 6) -> dict:
+    """Count photos below a folder (stopping after `budget` seconds) and pick a few, spread out, to show."""
+    start, found, unsupported, more = time.perf_counter(), [], 0, False
+    for root, dirs, names in os.walk(folder):
+        dirs[:] = sorted(d for d in dirs if not d.startswith("."))
+        for n in sorted(names):
+            ext = Path(n).suffix.lower()
+            if ext in IMAGES | RAWS and not n.startswith("."):
+                found.append(str(Path(root) / n))
+            unsupported += ext in UNSUPPORTED
+        if time.perf_counter() - start > budget:
+            more = True
+            break
+    spread = found[:: max(1, len(found) // samples)][:samples]
+    return {"photos": len(found), "more": more, "unsupported": unsupported, "samples": spread}
+
+
+def small_preview(path: Path, edge: int = 240) -> bytes:
+    img = open_image(path) if path.suffix.lower() in RAWS else Image.open(path)
+    img.draft("RGB", (edge * 2, edge * 2))  # JPEGs decode at reduced size: fast even for big files
+    img = ImageOps.exif_transpose(img).convert("RGB")
+    img.thumbnail((edge, edge))
+    buf = io.BytesIO()
+    img.save(buf, "JPEG", quality=80)
+    return buf.getvalue()
 
 
 def forget(lib: Library, cache: Path, photo_id: int) -> None:

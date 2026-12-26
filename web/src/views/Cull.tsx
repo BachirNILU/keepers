@@ -27,14 +27,26 @@ export function useUpdate(folder: string | null) {
     mutationFn: ({ id, body }: { id: number; body: Record<string, unknown> }) => api<Photo>(`api/photos/${id}`, { method: "PATCH", json: body }),
     onMutate: ({ id, body }) => {
       qc.setQueryData<Photo[]>(["photos", folder], (old) =>
-        old?.map((p) => (p.id === id ? { ...p, ...body, decision: body.clear_decision ? null : ((body.decision as Photo["decision"]) ?? p.decision) } : p)),
+        old?.map((p) =>
+          p.id === id
+            ? {
+                ...p,
+                ...body,
+                decision: body.clear_decision ? null : ((body.decision as Photo["decision"]) ?? p.decision),
+                description_status: body.approve_description ? "approved" : p.description_status,
+              }
+            : p,
+        ),
       );
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: ["folders"] }),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ["folders"] });
+      qc.invalidateQueries({ queryKey: ["photos", folder] });
+    },
   });
 }
 
-export function Cull({ folder, onImport }: { folder: Folder | null; onImport: () => void }) {
+export function Cull({ folder, onImport, photoshop }: { folder: Folder | null; onImport: () => void; photoshop?: boolean }) {
   const qc = useQueryClient();
   const photos = usePhotos(folder?.folder ?? null);
   const update = useUpdate(folder?.folder ?? null);
@@ -231,6 +243,7 @@ export function Cull({ folder, onImport }: { folder: Folder | null; onImport: ()
 
       {loupe && current && (
         <Loupe
+          photoshop={photoshop}
           photos={list}
           index={focus}
           burst={(photos.data ?? []).filter((p) => p.burst === current.burst && current.burst_size > 1)}

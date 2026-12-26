@@ -55,6 +55,8 @@ export interface Job {
   total?: number;
   result?: Record<string, unknown>;
   error?: string;
+  cancel?: boolean;
+  cancelled?: boolean;
   seconds?: number;
 }
 
@@ -65,6 +67,7 @@ export interface Status {
   visual_search: boolean;
   model: { provider: "off" | "ollama" | "openai"; vision_model: string; chat_model: string; url: string; openai_url: string; has_key: boolean };
   home: string;
+  photoshop: boolean;
 }
 
 export interface GalleryPhoto {
