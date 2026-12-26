@@ -17,13 +17,14 @@ def usable(request: Request | None) -> bool:
     return sys.platform in ("darwin", "win32") and bool(request.client and request.client.host in LOCAL)
 
 
-def open_in_photoshop(path: Path) -> bool:
+def open_in_photoshop(paths: list[Path]) -> bool:
+    files = [str(p) for p in paths]
     if sys.platform == "darwin":  # the bundle id works for every Photoshop version
-        opened = subprocess.run(["open", "-b", "com.adobe.Photoshop", str(path)], capture_output=True)
+        opened = subprocess.run(["open", "-b", "com.adobe.Photoshop", *files], capture_output=True)
         return opened.returncode == 0
     roots = [Path(os.environ[v]) / "Adobe" for v in ("ProgramFiles", "ProgramW6432") if os.environ.get(v)]
     exes = sorted({e for root in roots for e in root.glob("Adobe Photoshop*/Photoshop.exe")}, reverse=True)
     if not exes:
         return False
-    subprocess.Popen([str(exes[0]), str(path)])  # newest version first
+    subprocess.Popen([str(exes[0]), *files])  # newest version first
     return True

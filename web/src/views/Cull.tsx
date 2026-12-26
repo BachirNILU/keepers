@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { Check, CircleDashed, FileCheck2, FileWarning, ImagePlus, Layers, Star, Wand2, X } from "lucide-react";
+import { Check, CircleDashed, ExternalLink, FileCheck2, FileWarning, ImagePlus, Layers, Star, Wand2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, type Folder, type Photo, thumb } from "../api";
 import { type Filter, applyFilter, folderName, plural, sections, when } from "../lib";
@@ -55,6 +55,7 @@ export function Cull({ folder, onImport, photoshop }: { folder: Folder | null; o
   const [loupe, setLoupe] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [written, setWritten] = useState<number | null>(null);
+  const [opening, setOpening] = useState("");
   const list = useMemo(() => applyFilter(photos.data ?? [], filter), [photos.data, filter]);
   const groups = useMemo(() => sections(list), [list]);
   const parent = useRef<HTMLDivElement>(null);
@@ -151,6 +152,17 @@ export function Cull({ folder, onImport, photoshop }: { folder: Folder | null; o
   const decided = all.filter((p) => p.decision).length;
   const suggestedOpen = all.filter((p) => !p.decision && (p.suggestion === "keep" || p.suggestion === "reject")).length;
   const current = list[focus];
+  const kept = all.filter((p) => p.decision === "pick");
+  const openKept = async () => {
+    setOpening("Opening…");
+    try {
+      const r = await api<{ opened: number }>("api/photoshop", { method: "POST", json: { ids: kept.slice(0, 50).map((p) => p.id) } });
+      setOpening(`Opened ${plural(r.opened, "photo")} in Photoshop.`);
+    } catch (e) {
+      setOpening((e as Error).message);
+    }
+    setTimeout(() => setOpening(""), 5000);
+  };
 
   return (
     <div className="flex h-full flex-col">
@@ -172,7 +184,13 @@ export function Cull({ folder, onImport, photoshop }: { folder: Folder | null; o
             </button>
           ))}
         </div>
-        <div className="ml-auto flex gap-2">
+        <div className="ml-auto flex items-center gap-2">
+          {opening && <span className="text-xs text-zinc-500">{opening}</span>}
+          {photoshop && (
+            <Button onClick={openKept} disabled={!kept.length} title={kept.length > 50 ? "Opens the first 50 kept photos" : "Opens the original files. RAW files open together in Camera Raw."}>
+              <ExternalLink size={15} /> Open {kept.length || ""} kept in Photoshop
+            </Button>
+          )}
           <Button onClick={accept} disabled={!suggestedOpen} title="Keep the suggested keepers, reject the suggested rejects. You can change any of them.">
             <Wand2 size={15} /> Accept {suggestedOpen} suggestions
           </Button>

@@ -2,6 +2,7 @@
 
 import io
 import os
+import struct
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -45,14 +46,56 @@ def open_image(path: Path) -> Image.Image:
     return ImageOps.exif_transpose(Image.open(path))
 
 
+CANON_UUID = bytes.fromhex("85c0b687820f11e08111f4ce462b6a48")
+
+
+def cr3_tags(path: Path) -> dict[bytes, Image.Exif]:
+    """Canon CR3 keeps its EXIF as small TIFF blocks (CMT1 camera, CMT2 exposure, CMT4 GPS) in the header."""
+    with open(path, "rb") as f:
+        data = f.read(1 << 20)  # the metadata sits at the start of the file
+    found: dict[bytes, Image.Exif] = {}
+
+    def walk(i: int, end: int) -> None:
+        while i + 8 <= end:
+            size, kind = struct.unpack(">I4s", data[i : i + 8])
+            head = 8
+            if size == 1:
+                size, head = struct.unpack(">Q", data[i + 8 : i + 16])[0], 16
+            if size < head:
+                return
+            body, stop = i + head, min(i + size, end)
+            if kind == b"moov":
+                walk(body, stop)
+            elif kind == b"uuid" and data[body : body + 16] == CANON_UUID:
+                walk(body + 16, stop)
+            elif kind in (b"CMT1", b"CMT2", b"CMT4"):
+                found[kind] = Image.Exif()
+                found[kind].load(data[body:stop])
+            i += size
+
+    walk(0, len(data))
+    return found
+
+
+def exif_of(path: Path) -> tuple[dict, dict, bool]:
+    """Camera tags, exposure tags and whether there is a GPS position."""
+    if path.suffix.lower() == ".cr3":
+        t = cr3_tags(path)
+        gps = t.get(b"CMT4")
+        base, sub = t.get(b"CMT1", {}), t.get(b"CMT2", {})
+        return dict(base), dict(sub), bool(gps and gps.get(2))  # 2 = GPSLatitude
+    exif = Image.open(path).getexif()
+    return dict(exif), dict(exif.get_ifd(ExifTags.IFD.Exif)), bool(exif.get_ifd(ExifTags.IFD.GPSInfo))
+
+
 def metadata(path: Path) -> dict:
     out: dict = {}
     try:
-        exif = Image.open(path).getexif()
+        base_ids, sub_ids, has_gps = exif_of(path)
     except Exception:
         return out
-    base = {ExifTags.TAGS.get(k, k): v for k, v in exif.items()}
-    sub = {ExifTags.TAGS.get(k, k): v for k, v in exif.get_ifd(ExifTags.IFD.Exif).items()}
+    base = {ExifTags.TAGS.get(k, k): v for k, v in base_ids.items()}
+    sub = {ExifTags.TAGS.get(k, k): v for k, v in sub_ids.items()}
     taken = sub.get("DateTimeOriginal") or base.get("DateTime")
     if isinstance(taken, str):
         with suppress(ValueError):
@@ -69,7 +112,7 @@ def metadata(path: Path) -> dict:
         out["shutter"] = f"1/{round(1 / t)}" if 0 < t < 1 else f"{t:g}s"
     if (iso := sub.get("ISOSpeedRatings") or sub.get("PhotographicSensitivity")) is not None:
         out["iso"] = int(iso[0] if isinstance(iso, tuple) else iso)
-    out["has_gps"] = int(bool(exif.get_ifd(ExifTags.IFD.GPSInfo)))
+    out["has_gps"] = int(has_gps)
     return out
 
 
@@ -103,7 +146,9 @@ def scan(folder: Path, lib: Library, s: Settings, progress: Progress | None = No
     files = find(folder)
     known = {
         r["path"]: r
-        for r in lib.rows("SELECT id, path, mtime, suggestion FROM photos WHERE folder = ?", str(folder))
+        for r in lib.rows(
+            "SELECT id, path, mtime, suggestion, camera FROM photos WHERE folder = ?", str(folder)
+        )
     }
     todo, new = [], set()
     for f in files:
@@ -111,6 +156,8 @@ def scan(folder: Path, lib: Library, s: Settings, progress: Progress | None = No
         row = known.get(str(f))
         read_ok = row and row["suggestion"] != "error" and cache_paths(s.cache, row["id"])[1].exists()
         if row and read_ok and row["mtime"] == mtime:
+            if row["camera"] is None and f.suffix.lower() in RAWS:  # older versions missed CR3 details
+                lib.update(row["id"], **metadata(f))
             continue  # already read; files that failed before are tried again
         meta = metadata(f)
         if row:

@@ -24,7 +24,7 @@ export function Loupe({ photoshop, photos, index, burst, onIndex, onDecide, onCl
   const openPhotoshop = async () => {
     setOpened("Opening…");
     try {
-      await api(`api/photos/${p.id}/photoshop`, { method: "POST" });
+      await api("api/photoshop", { method: "POST", json: { ids: [p.id] } });
       setOpened("Opened in Photoshop.");
     } catch (e) {
       setOpened((e as Error).message);

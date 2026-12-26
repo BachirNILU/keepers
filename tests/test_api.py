@@ -179,17 +179,16 @@ def test_import_dialog_counts_subfolders_and_shows_samples(owner, tmp_path):
 def test_photoshop_only_opens_on_this_computer(owner, monkeypatch):
     from keepers import apps
 
-    photo = owner.get("/api/photos", params={"folder": owner.get("/api/folders").json()[0]["folder"]}).json()[
-        0
-    ]
+    photos = owner.get("/api/photos", params={"folder": owner.get("/api/folders").json()[0]["folder"]}).json()
+    ids = {"ids": [p["id"] for p in photos[:3]]}
     assert owner.get("/api/status").json()["photoshop"] is False  # the test client isn't a local browser
-    assert owner.post(f"/api/photos/{photo['id']}/photoshop").status_code == 409
+    assert owner.post("/api/photoshop", json=ids).status_code == 409
     monkeypatch.setattr(apps, "usable", lambda request: True)
-    monkeypatch.setattr(apps, "open_in_photoshop", lambda path: False)
-    assert "not installed" in owner.post(f"/api/photos/{photo['id']}/photoshop").json()["detail"]
+    monkeypatch.setattr(apps, "open_in_photoshop", lambda paths: False)
+    assert "not installed" in owner.post("/api/photoshop", json=ids).json()["detail"]
     opened: list = []
-    monkeypatch.setattr(apps, "open_in_photoshop", lambda path: opened.append(path) or True)
-    assert owner.post(f"/api/photos/{photo['id']}/photoshop").json() == {"opened": True} and opened
+    monkeypatch.setattr(apps, "open_in_photoshop", lambda paths: opened.extend(paths) or True)
+    assert owner.post("/api/photoshop", json=ids).json() == {"opened": 3} and len(opened) == 3
 
 
 def test_a_running_import_can_be_cancelled(tmp_path, monkeypatch):

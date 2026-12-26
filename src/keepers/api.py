@@ -319,19 +319,23 @@ def cached(photo_id: int, which: int) -> FileResponse:
     return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=86400"})
 
 
-@app.post("/api/photos/{photo_id}/photoshop")
-def open_in_photoshop(photo_id: int, request: Request, library: Owner) -> dict:
-    p = library.photo(photo_id)
-    if not p:
-        raise HTTPException(404, "No such photo")
+class Photoshop(BaseModel):
+    ids: list[int] = Field(min_length=1, max_length=50)
+
+
+@app.post("/api/photoshop")
+def open_in_photoshop(body: Photoshop, request: Request, library: Owner) -> dict:
+    """Open the original files in Photoshop. RAW files open together in Camera Raw."""
     if not apps.usable(request):
         raise HTTPException(409, "Photoshop can only be opened when Keepers runs on this computer.")
-    if not Path(p["path"]).exists():
-        raise HTTPException(404, "The original file has moved or was deleted.")
-    if not apps.open_in_photoshop(Path(p["path"])):
+    paths = [Path(p["path"]) for i in body.ids if (p := library.photo(i))]
+    paths = [p for p in paths if p.exists()]
+    if not paths:
+        raise HTTPException(404, "The original files have moved or were deleted.")
+    if not apps.open_in_photoshop(paths):
         raise HTTPException(404, "Photoshop is not installed on this computer.")
-    library.log("owner", "photoshop", photo=photo_id)
-    return {"opened": True}
+    library.log("owner", "photoshop", photos=body.ids)
+    return {"opened": len(paths)}
 
 
 @app.get("/api/photos/{photo_id}/thumb")
