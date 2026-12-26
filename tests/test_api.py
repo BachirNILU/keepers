@@ -1,3 +1,4 @@
+import types
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -122,3 +123,24 @@ def test_works_under_a_proxy_path(owner):
     if index.exists():
         html = index.read_text()
         assert 'src="/' not in html and 'href="/' not in html
+
+
+def test_settings_file_in_the_library_and_launcher_commands(tmp_path, monkeypatch, capsys):
+    import importlib
+
+    from keepers import cli, config
+
+    monkeypatch.setenv("KEEPERS_HOME", str(tmp_path))
+    (tmp_path / ".env").write_text("KEEPERS_PORT=8123\nKEEPERS_VISUAL_SEARCH=false\n")
+    importlib.reload(config)
+    try:
+        s = config.Settings()
+        assert (s.home, s.port, s.visual_search) == (tmp_path, 8123, False)
+    finally:
+        monkeypatch.delenv("KEEPERS_HOME")
+        importlib.reload(config)
+    cli.main(["jupyter"])
+    snippet = capsys.readouterr().out
+    c = types.SimpleNamespace(ServerProxy=types.SimpleNamespace(servers={}))
+    exec(snippet, {"c": c})
+    assert c.ServerProxy.servers["keepers"]["command"][-1] == "{port}"

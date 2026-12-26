@@ -154,10 +154,10 @@ function SignIn() {
     <div className="flex h-full items-center justify-center p-8">
       <div className="max-w-sm text-center">
         <Aperture size={40} className="mx-auto mb-5 text-accent" />
-        <h1 className="mb-2 text-xl font-semibold text-white">Open Keepers from your terminal</h1>
+        <h1 className="mb-2 text-xl font-semibold text-white">Sign in to Keepers</h1>
         <p className="text-sm leading-relaxed text-zinc-400">
-          For your privacy, Keepers only opens with the link it prints when it starts. Run <code className="text-zinc-200">keepers</code> and
-          click the link.
+          For your privacy, Keepers only opens with its sign-in link. Run <code className="text-zinc-200">keepers link</code> in a terminal and
+          open it. You stay signed in for 30 days.
         </p>
       </div>
     </div>

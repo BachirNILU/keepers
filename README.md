@@ -52,14 +52,23 @@ git clone https://github.com/BachirNILU/keepers && cd keepers
 uv sync --all-extras && uv run keepers
 ```
 
-**On JupyterHub** (or any server with a proxy in front):
+**On JupyterHub:** add Keepers to the JupyterLab launcher once, so it starts when you click its
+icon and you can close the terminal:
 
 ```bash
-keepers --no-browser --port 8790
+mkdir -p ~/.jupyter && keepers jupyter >> ~/.jupyter/jupyter_server_config.py
 ```
 
-Keepers prints a second link that starts with `/user/<you>/proxy/8790/`. Open your hub's address
-followed by that link, for example `https://your-hub/user/<you>/proxy/8790/api/login?token=…`.
+Restart your server (File → Hub Control Panel → Stop My Server → Start), then:
+
+```bash
+keepers link
+```
+
+Open your hub's address followed by the line that ends in `/keepers/api/login?token=…`. You stay
+signed in for 30 days; after that, click the **Keepers** icon in the launcher. This needs
+`jupyter-server-proxy` on the hub, which is there if `/user/<you>/proxy/<port>/` works.
+Without it, run `keepers --no-browser --port 8790` and open the `/proxy/8790/` link it prints.
 
 **On a remote machine over SSH:** start it the same way, forward the port
 (`ssh -L 8790:localhost:8790 you@server`), and open the first link it printed.
@@ -133,7 +142,7 @@ Keepers includes a read-only [MCP](https://modelcontextprotocol.io) server, so a
 
 ## Settings
 
-Everything is optional and can also be set with environment variables (see [.env.example](.env.example)): the library folder, port, model provider and model names, and visual search on or off.
+Everything is optional. To set something for good, put it in `~/.keepers/.env` (see [.env.example](.env.example)): the port, model provider, model names, API key, and visual search on or off.
 
 ## For developers
 

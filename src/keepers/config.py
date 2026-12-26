@@ -1,14 +1,18 @@
+import os
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+HOME = Path(os.environ.get("KEEPERS_HOME", Path.home() / ".keepers"))
+
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="KEEPERS_", env_file=".env", extra="ignore")
+    # Settings come from the environment, then .env in the current folder, then .env in the library.
+    model_config = SettingsConfigDict(env_prefix="KEEPERS_", env_file=(HOME / ".env", ".env"), extra="ignore")
 
-    home: Path = Path.home() / ".keepers"
+    home: Path = HOME
     host: str = "127.0.0.1"
     port: int = 8765
 

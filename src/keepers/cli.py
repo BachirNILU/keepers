@@ -23,6 +23,8 @@ def main(argv: list[str] | None = None) -> None:
     scan.add_argument("folder")
     sub.add_parser("demo", help="draw a demo shoot and import it")
     sub.add_parser("mcp", help="run the read-only MCP server on stdio")
+    sub.add_parser("link", help="print the sign-in link")
+    sub.add_parser("jupyter", help="print the JupyterLab launcher settings for Keepers")
     argv = sys.argv[1:] if argv is None else argv
     if not argv or argv[0] not in (*sub.choices, "-h", "--help", "--version"):
         argv = ["open", *argv]  # `keepers`, `keepers ~/shoot` and `keepers --port 8790` all mean open
@@ -37,12 +39,37 @@ def main(argv: list[str] | None = None) -> None:
         folder = settings().home / "demo-shoot"
         make_shoot(folder)
         report(folder)
+    elif args.command == "link":
+        from keepers import api
+        from keepers.config import settings
+
+        api.lib()
+        print(*links(settings().port, api.state.token), sep="\n")
+    elif args.command == "jupyter":
+        logo = Path(__file__).parent / "static" / "logo.svg"
+        print(JUPYTER.format(keepers=Path(sys.argv[0]).resolve(), logo=logo))
     elif args.command == "mcp":
         from keepers.mcp_server import main as mcp_main
 
         mcp_main()
     else:
         serve(args.folder, args.host, args.port, args.no_browser)
+
+
+JUPYTER = """
+# Keepers in the JupyterLab launcher: it starts when you click it and stops with your server.
+c.ServerProxy.servers.update({{"keepers": {{
+    "command": ["{keepers}", "--no-browser", "--port", "{{port}}"],
+    "timeout": 120,
+    "launcher_entry": {{"title": "Keepers", "icon_path": "{logo}"}},
+}}}})"""
+
+
+def links(port: int, token: str) -> list[str]:
+    out = [f"http://127.0.0.1:{port}/api/login?token={token}"]
+    if hub := os.environ.get("JUPYTERHUB_SERVICE_PREFIX"):
+        out += [f"{hub}proxy/{port}/api/login?token={token}", f"{hub}keepers/api/login?token={token}"]
+    return out
 
 
 def report(folder: Path) -> None:
@@ -68,12 +95,11 @@ def serve(folder: str | None, host: str | None, port: int | None, no_browser: bo
     s = settings()
     host, port = host or s.host, port or s.port
     api.lib()
-    url = f"http://{'127.0.0.1' if host == '0.0.0.0' else host}:{port}"
-    link = f"{url}/api/login?token={api.state.token}"
+    link, *hub = links(port, api.state.token)
+    link = link.replace("127.0.0.1", host if host != "0.0.0.0" else "127.0.0.1")
     print(f"\n  Keepers {__version__} is running.\n\n  Open: {link}\n")
-    if hub := os.environ.get("JUPYTERHUB_SERVICE_PREFIX"):
-        path = f"{hub}proxy/{port}/api/login?token={api.state.token}"
-        print(f"  On JupyterHub, open your hub's address followed by:\n  {path}\n")
+    if hub:
+        print(f"  On JupyterHub, open your hub's address followed by:\n  {hub[0]}\n")
     print(f"  Library: {s.home}\n  Stop with Ctrl+C.\n")
     if folder:
         from keepers import ingest
