@@ -23,7 +23,9 @@ export function SettingsDialog({ status, onClose }: { status: Status; onClose: (
     try {
       const r = await api<{ models: string[]; has_vision_model: boolean; has_chat_model: boolean }>("api/settings/test", { method: "POST" });
       const missing = [!r.has_vision_model && form.vision_model, !r.has_chat_model && form.chat_model].filter(Boolean);
-      setTest(missing.length ? { error: `Connected, but not installed: ${missing.join(", ")}. Run: ollama pull ${missing[0]}` } : { ok: `Connected. ${r.models.length} models available.` });
+      if (!missing.length) setTest({ ok: `Connected. ${r.models.length} models available.` });
+      else if (form.vision === "ollama") setTest({ error: `Connected, but not installed: ${missing.join(", ")}. Run: ollama pull ${missing[0]}` });
+      else setTest({ ok: `Connected. The server doesn't list ${missing.join(", ")}; on Azure that's normal for deployment names. Try Describe on one photo.` });
     } catch (e) {
       setTest({ error: (e as Error).message });
     }
