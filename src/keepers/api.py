@@ -123,10 +123,18 @@ def save_settings(body: ModelSettings, library: Owner) -> dict:
 @app.post("/api/settings/test")
 def test_model(library: Owner) -> dict:
     s = config()
+    client = llm(s)
     try:
-        models = [m.id for m in llm(s).models.list().data]
+        models = [m.id for m in client.models.list().data]
     except HTTPException:
         raise
+    except Exception:
+        models = []  # some servers (GitHub Models) don't list models: ask the chat model for one word instead
+    try:
+        if not models:
+            client.chat.completions.create(model=s.chat_model, messages=[{"role": "user", "content": "Say ok"}],
+                                           max_tokens=5)  # fmt: skip
+            models = [s.chat_model]
     except Exception as err:
         raise HTTPException(502, f"Can't reach the model server at {s.llm_url}: {err}") from err
     return {"ok": True, "models": models, "has_vision_model": s.vision_model in models,
