@@ -312,11 +312,18 @@ def bulk(body: Bulk, library: Owner) -> dict:
     return {"updated": len(body.ids)}
 
 
-def cached(photo_id: int, which: int) -> FileResponse:
+def cached(photo_id: int, which: int, request: Request) -> Response:
+    """The browser keeps previews but checks they are current: a photo number can be reused after
+    a shoot is removed, and a re-read photo gets a new preview."""
     path = ingest.cache_paths(config().cache, photo_id)[which]
     if not path.exists():
         raise HTTPException(404, "Preview not ready")
-    return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=86400"})
+    st = path.stat()
+    etag = f'"{st.st_mtime_ns:x}-{st.st_size:x}"'
+    headers = {"Cache-Control": "private, no-cache", "ETag": etag}
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=304, headers=headers)
+    return FileResponse(path, media_type="image/jpeg", headers=headers)
 
 
 class Photoshop(BaseModel):
@@ -339,13 +346,13 @@ def open_in_photoshop(body: Photoshop, request: Request, library: Owner) -> dict
 
 
 @app.get("/api/photos/{photo_id}/thumb")
-def thumb(photo_id: int, _: Owner) -> FileResponse:
-    return cached(photo_id, 0)
+def thumb(photo_id: int, request: Request, _: Owner) -> Response:
+    return cached(photo_id, 0, request)
 
 
 @app.get("/api/photos/{photo_id}/preview")
-def preview(photo_id: int, _: Owner) -> FileResponse:
-    return cached(photo_id, 1)
+def preview(photo_id: int, request: Request, _: Owner) -> Response:
+    return cached(photo_id, 1, request)
 
 
 class Apply(BaseModel):
@@ -540,10 +547,10 @@ def client_view(token: str) -> dict:
 
 
 @app.get("/api/client/{token}/photos/{photo_id}")
-def client_photo(token: str, photo_id: int) -> FileResponse:
+def client_photo(token: str, photo_id: int, request: Request) -> Response:
     if photo_id not in {p["id"] for p in client_gallery(token)["photos"]}:
         raise HTTPException(404, "Not in this gallery")
-    return cached(photo_id, 1)
+    return cached(photo_id, 1, request)
 
 
 class Picks(BaseModel):

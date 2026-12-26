@@ -216,3 +216,14 @@ def test_a_running_import_can_be_cancelled(tmp_path, monkeypatch):
     assert len(kept) == 3  # photos read before stopping stay; the rest are forgotten
     assert all(ingest.cache_paths(s.cache, r["id"])[1].exists() for r in kept)
     assert ingest.scan(shoot, lib, s)["analysed"] == 9  # importing again continues
+
+
+def test_previews_are_rechecked_so_a_reused_photo_number_shows_the_new_photo(owner):
+    folder = owner.get("/api/folders").json()[0]["folder"]
+    pid = owner.get("/api/photos", params={"folder": folder}).json()[0]["id"]
+    first = owner.get(f"/api/photos/{pid}/thumb")
+    assert first.headers["cache-control"] == "private, no-cache"
+    again = owner.get(f"/api/photos/{pid}/thumb", headers={"If-None-Match": first.headers["etag"]})
+    assert again.status_code == 304 and not again.content  # unchanged: nothing re-sent
+    stale = owner.get(f"/api/photos/{pid}/thumb", headers={"If-None-Match": '"old-photo"'})
+    assert stale.status_code == 200 and stale.content == first.content
