@@ -63,7 +63,7 @@ export interface Status {
   counts: { photos: number; picks: number | null; rejects: number | null; described: number | null };
   job: Job;
   visual_search: boolean;
-  model: { provider: "off" | "ollama" | "openai"; vision_model: string; chat_model: string; url: string };
+  model: { provider: "off" | "ollama" | "openai"; vision_model: string; chat_model: string; url: string; openai_url: string; has_key: boolean };
   home: string;
 }
 

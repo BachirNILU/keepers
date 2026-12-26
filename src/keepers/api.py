@@ -99,7 +99,7 @@ def status(library: Owner) -> dict:
         "SUM(caption IS NOT NULL) AS described FROM photos"
     )
     model = {"provider": s.vision, "vision_model": s.vision_model, "chat_model": s.chat_model,
-             "url": s.llm_url}  # fmt: skip
+             "url": s.llm_url, "openai_url": s.openai_url, "has_key": bool(s.openai_api_key)}  # fmt: skip
     visual = s.visual_search and embed.available()
     return {"version": __version__, "counts": counts, "job": state.job, "visual_search": visual,
             "model": model, "home": str(s.home)}  # fmt: skip

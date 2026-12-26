@@ -37,23 +37,30 @@ export function SettingsDialog({ status, onClose }: { status: Status; onClose: (
         <select className={input} value={form.vision} onChange={set("vision")}>
           <option value="off">Off: everything stays on this computer, no AI text</option>
           <option value="ollama">Ollama: local models, photos never leave this machine</option>
-          <option value="openai">OpenAI-compatible server (set KEEPERS_OPENAI_URL and key)</option>
+          <option value="openai">Cloud (Azure, OpenAI…): photos are sent to the server</option>
         </select>
       </Field>
       {form.vision === "ollama" && (
-        <>
-          <Field label="Ollama address">
-            <input className={input} value={form.ollama_url} onChange={set("ollama_url")} />
+        <Field label="Ollama address">
+          <input className={input} value={form.ollama_url} onChange={set("ollama_url")} />
+        </Field>
+      )}
+      {form.vision === "openai" && (
+        <Field label="Server address" hint="Set in ~/.keepers/.env (KEEPERS_OPENAI_URL and KEEPERS_OPENAI_API_KEY), then restart Keepers.">
+          <p className={`${input} truncate text-zinc-400`}>
+            {status.model.openai_url} · {status.model.has_key ? "key found" : "no key yet"}
+          </p>
+        </Field>
+      )}
+      {form.vision !== "off" && (
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Vision model" hint={form.vision === "openai" ? "On Azure: your deployment name" : "Describes photos"}>
+            <input className={input} value={form.vision_model} onChange={set("vision_model")} />
           </Field>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Vision model" hint="Describes photos">
-              <input className={input} value={form.vision_model} onChange={set("vision_model")} />
-            </Field>
-            <Field label="Chat model" hint="Answers questions, must support tools">
-              <input className={input} value={form.chat_model} onChange={set("chat_model")} />
-            </Field>
-          </div>
-        </>
+          <Field label="Chat model" hint="Answers questions, must support tools">
+            <input className={input} value={form.chat_model} onChange={set("chat_model")} />
+          </Field>
+        </div>
       )}
       {test.ok && (
         <p className="mb-3 flex items-center gap-2 text-sm text-keep">
