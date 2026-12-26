@@ -132,8 +132,8 @@ def test_model(library: Owner) -> dict:
         models = []  # some servers (GitHub Models) don't list models: ask the chat model for one word instead
     try:
         if not models:
-            client.chat.completions.create(model=s.chat_model, messages=[{"role": "user", "content": "Say ok"}],
-                                           max_tokens=5)  # fmt: skip
+            say_ok = [{"role": "user", "content": "Say ok"}]
+            client.chat.completions.create(model=s.chat_model, messages=say_ok, max_tokens=5)  # type: ignore[arg-type]
             models = [s.chat_model]
     except Exception as err:
         raise HTTPException(502, f"Can't reach the model server at {s.llm_url}: {err}") from err
