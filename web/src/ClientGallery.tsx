@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Heart, Loader2, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { api, type Gallery } from "./api";
+import { api, FRESH, type Gallery } from "./api";
 import { plural } from "./lib";
 import { Button } from "./ui";
 
@@ -45,7 +45,7 @@ export function ClientGallery({ token }: { token: string }) {
       <main className="mx-auto max-w-6xl columns-1 gap-4 px-6 pb-32 sm:columns-2 lg:columns-3">
         {photos.map((p) => (
           <figure key={p.id} className="group relative mb-4 break-inside-avoid overflow-hidden rounded-lg">
-            <img src={`${url}/photos/${p.id}`} loading="lazy" onClick={() => setOpen(p.id)} className="w-full cursor-zoom-in" alt={p.alt_text ?? ""} />
+            <img src={`${url}/photos/${p.id}${FRESH}`} loading="lazy" onClick={() => setOpen(p.id)} className="w-full cursor-zoom-in" alt={p.alt_text ?? ""} />
             <button
               disabled={locked}
               onClick={() => toggle(p.id)}
@@ -83,7 +83,7 @@ export function ClientGallery({ token }: { token: string }) {
       </div>
       {open !== null && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/95 p-6" onClick={() => setOpen(null)}>
-          <img src={`${url}/photos/${open}`} className="max-h-full max-w-full object-contain" alt="" />
+          <img src={`${url}/photos/${open}${FRESH}`} className="max-h-full max-w-full object-contain" alt="" />
           <button className="absolute right-5 top-5 text-zinc-400 hover:text-white">
             <X />
           </button>

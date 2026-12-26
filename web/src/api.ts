@@ -118,5 +118,7 @@ export async function api<T>(path: string, init?: RequestInit & { json?: unknown
   return res.json() as Promise<T>;
 }
 
-export const thumb = (id: number) => `api/photos/${id}/thumb`;
-export const preview = (id: number) => `api/photos/${id}/preview`;
+// Browsers kept images from older versions for a day without checking; a new address skips those copies.
+export const FRESH = "?v=2";
+export const thumb = (id: number) => `api/photos/${id}/thumb${FRESH}`;
+export const preview = (id: number) => `api/photos/${id}/preview${FRESH}`;
