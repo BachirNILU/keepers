@@ -21,9 +21,13 @@ export function SettingsDialog({ status, onClose }: { status: Status; onClose: (
     qc.invalidateQueries({ queryKey: ["status"] });
     if (!andTest) return onClose();
     try {
-      const r = await api<{ models: string[]; has_vision_model: boolean; has_chat_model: boolean }>("api/settings/test", { method: "POST" });
+      const r = await api<{ models: string[]; has_vision_model: boolean; has_chat_model: boolean; sees_images: boolean | string | null }>("api/settings/test", {
+        method: "POST",
+      });
       const missing = [!r.has_vision_model && form.vision_model, !r.has_chat_model && form.chat_model].filter(Boolean);
-      if (!missing.length) setTest({ ok: `Connected. ${r.models.length} models available.` });
+      if (typeof r.sees_images === "string")
+        setTest({ error: `${form.vision_model} can't look at images, so it can't describe photos. Choose a vision model (for example qwen2.5vl:7b). ${r.sees_images}` });
+      else if (!missing.length) setTest({ ok: `Connected. ${form.vision_model} can see images.` });
       else if (form.vision === "ollama") setTest({ error: `Connected, but not installed: ${missing.join(", ")}. Run: ollama pull ${missing[0]}` });
       else setTest({ ok: `Connected. The server doesn't list ${missing.join(", ")}; on Azure that's normal for deployment names. Try Describe on one photo.` });
     } catch (e) {

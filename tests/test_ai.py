@@ -115,3 +115,16 @@ def test_mcp_tools_are_read_only():
     tools = asyncio.run(mcp.list_tools())
     assert {t.name for t in tools} == {"search_photos", "get_photo", "library_stats"}
     assert all(t.annotations.read_only_hint for t in tools)
+
+
+def test_the_settings_test_says_when_a_model_cannot_see_images():
+    def refuse(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(400, json={"error": {"message": "model does not support multimodal requests"}})
+
+    text_only = OpenAI(
+        base_url="http://fake/v1",
+        api_key="x",
+        http_client=httpx.Client(transport=httpx.MockTransport(refuse)),
+    )
+    assert "multimodal" in str(vision.sees_images(text_only, "llama3.2"))
+    assert vision.sees_images(fake_openai([answer("ok")], []), "qwen2.5vl:7b") is True

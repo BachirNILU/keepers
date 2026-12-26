@@ -97,14 +97,16 @@ def scan(folder: Path, lib: Library, s: Settings, progress: Progress | None = No
     timings: dict[str, float] = {}
     files = find(folder)
     known = {
-        r["path"]: r for r in lib.rows("SELECT id, path, mtime FROM photos WHERE folder = ?", str(folder))
+        r["path"]: r
+        for r in lib.rows("SELECT id, path, mtime, suggestion FROM photos WHERE folder = ?", str(folder))
     }
     todo = []
     for f in files:
         mtime = os.stat(f).st_mtime
         row = known.get(str(f))
-        if row and row["mtime"] == mtime:
-            continue
+        read_ok = row and row["suggestion"] != "error" and cache_paths(s.cache, row["id"])[1].exists()
+        if row and read_ok and row["mtime"] == mtime:
+            continue  # already read; files that failed before are tried again
         meta = metadata(f)
         if row:
             pid = row["id"]
@@ -148,11 +150,25 @@ def scan(folder: Path, lib: Library, s: Settings, progress: Progress | None = No
     timings["bursts_and_suggestions"] = round(time.perf_counter() - start, 2)
     removed = set(known) - {str(f) for f in files}
     for path in removed:
-        lib.execute("DELETE FROM photos WHERE path = ?", path)
+        forget(lib, s.cache, known[path]["id"])
     result = {"folder": str(folder), "found": len(files), "analysed": len(todo),
               "removed": len(removed), "seconds": timings}  # fmt: skip
     lib.log("owner", "scan", **result)
     return result
+
+
+def forget(lib: Library, cache: Path, photo_id: int) -> None:
+    """Remove a photo from the library and its previews. The original file is never touched."""
+    lib.execute("DELETE FROM photos WHERE id = ?", photo_id)
+    for p in cache_paths(cache, photo_id):
+        p.unlink(missing_ok=True)
+
+
+def remove_folder(lib: Library, cache: Path, folder: str) -> int:
+    ids = [r["id"] for r in lib.rows("SELECT id FROM photos WHERE folder = ?", folder)]
+    for pid in ids:
+        forget(lib, cache, pid)
+    return len(ids)
 
 
 def regroup(folder: Path, lib: Library, s: Settings) -> None:

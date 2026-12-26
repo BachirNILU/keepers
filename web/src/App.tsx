@@ -1,9 +1,10 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Aperture, BarChart3, FolderOpen, Images, Loader2, MessageCircle, Search, Settings2, Share2, Sparkles } from "lucide-react";
+import { Aperture, BarChart3, FolderOpen, Images, Loader2, MessageCircle, Search, Settings2, Share2, Sparkles, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { stored } from "./store";
 import { ApiError, api, type Folder, type Status } from "./api";
 import { folderName, plural } from "./lib";
+import { Button, Dialog } from "./ui";
 import { Ask } from "./views/Ask";
 import { Cull } from "./views/Cull";
 import { Describe } from "./views/Describe";
@@ -32,6 +33,7 @@ export function App() {
   const [folder, setFolder] = currentFolder.use();
   const [importing, setImporting] = useState(false);
   const [settings, setSettings] = useState(false);
+  const [removing, setRemoving] = useState<Folder | null>(null);
   const status = useQuery({
     queryKey: ["status"],
     queryFn: () => api<Status>("api/status"),
@@ -88,19 +90,28 @@ export function App() {
         </div>
         <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-3">
           {folders.data?.map((f) => (
-            <button
-              key={f.folder}
-              onClick={() => setFolder(f.folder)}
-              className={`block w-full rounded-lg px-3 py-2 text-left transition ${
-                f.folder === folder ? "bg-raised" : "hover:bg-raised/60"
-              }`}
-              title={f.folder}
-            >
-              <div className="truncate text-sm text-zinc-200">{folderName(f.folder)}</div>
-              <div className="mt-0.5 text-xs text-zinc-500">
-                {plural(f.photos, "photo")} · <span className="text-keep">{f.picks ?? 0}</span> kept
-              </div>
-            </button>
+            <div key={f.folder} className="group relative">
+              <button
+                onClick={() => setFolder(f.folder)}
+                className={`block w-full rounded-lg px-3 py-2 pr-8 text-left transition ${
+                  f.folder === folder ? "bg-raised" : "hover:bg-raised/60"
+                }`}
+                title={f.folder}
+              >
+                <div className="truncate text-sm text-zinc-200">{folderName(f.folder)}</div>
+                <div className="mt-0.5 text-xs text-zinc-500">
+                  {plural(f.photos, "photo")} · <span className="text-keep">{f.picks ?? 0}</span> kept
+                </div>
+              </button>
+              <button
+                onClick={() => setRemoving(f)}
+                className="absolute right-2 top-2.5 rounded p-1 text-zinc-500 opacity-0 transition hover:bg-line hover:text-drop group-hover:opacity-100"
+                title="Remove this shoot from Keepers"
+                aria-label={`Remove ${folderName(f.folder)}`}
+              >
+                <Trash2 size={14} />
+              </button>
+            </div>
           ))}
           {!folders.data?.length && (
             <button onClick={() => setImporting(true)} className="w-full rounded-lg border border-dashed border-line px-3 py-4 text-sm text-zinc-500 hover:border-accent/50 hover:text-zinc-300">
@@ -129,6 +140,17 @@ export function App() {
 
       {importing && <ImportDialog onClose={() => setImporting(false)} />}
       {settings && <SettingsDialog status={status.data} onClose={() => setSettings(false)} />}
+      {removing && (
+        <RemoveShoot
+          shoot={removing}
+          onClose={() => setRemoving(null)}
+          onRemoved={() => {
+            if (removing.folder === folder) setFolder(null);
+            setRemoving(null);
+            qc.invalidateQueries();
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -146,6 +168,36 @@ function JobBar({ job }: { job: Status["job"] }) {
         <div className="h-full rounded-full bg-accent transition-all" style={{ width: `${pct}%` }} />
       </div>
     </div>
+  );
+}
+
+function RemoveShoot({ shoot, onClose, onRemoved }: { shoot: Folder; onClose: () => void; onRemoved: () => void }) {
+  const [error, setError] = useState("");
+  const remove = async () => {
+    try {
+      await api(`api/folders?folder=${encodeURIComponent(shoot.folder)}`, { method: "DELETE" });
+      onRemoved();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+  return (
+    <Dialog title={`Remove ${folderName(shoot.folder)}?`} onClose={onClose}>
+      <p className="mb-2 text-sm text-zinc-300">
+        Keepers forgets this shoot: {plural(shoot.photos, "photo")}, your decisions, captions and previews.
+      </p>
+      <p className="mb-5 text-sm text-zinc-400">
+        Your photos in <code className="text-zinc-300">{shoot.folder}</code> are not touched, nor any XMP files you saved. You can import the folder again
+        later.
+      </p>
+      {error && <p className="mb-3 text-sm text-drop">{error}</p>}
+      <div className="flex justify-end gap-2">
+        <Button onClick={onClose}>Cancel</Button>
+        <Button tone="danger" onClick={remove}>
+          Remove from Keepers
+        </Button>
+      </div>
+    </Dialog>
   );
 }
 

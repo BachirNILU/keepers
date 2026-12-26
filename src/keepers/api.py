@@ -137,8 +137,11 @@ def test_model(library: Owner) -> dict:
             models = [s.chat_model]
     except Exception as err:
         raise HTTPException(502, f"Can't reach the model server at {s.llm_url}: {err}") from err
+    sees_images = None
+    if s.vision_model in models or s.vision == "openai":
+        sees_images = vision.sees_images(client, s.vision_model)
     return {"ok": True, "models": models, "has_vision_model": s.vision_model in models,
-            "has_chat_model": s.chat_model in models}  # fmt: skip
+            "has_chat_model": s.chat_model in models, "sees_images": sees_images}  # fmt: skip
 
 
 # --- import ------------------------------------------------------------------------------------
@@ -200,6 +203,18 @@ def job(_: Owner) -> dict:
 @app.get("/api/folders")
 def folders(library: Owner) -> list[dict]:
     return library.folders()
+
+
+@app.delete("/api/folders")
+def remove_folder(folder: str, library: Owner) -> dict:
+    """Forget a shoot: its decisions, captions and previews. The photos on disk are not touched."""
+    if state.job.get("running"):
+        raise HTTPException(409, "Wait until the current job has finished.")
+    removed = ingest.remove_folder(library, config().cache, folder)
+    if not removed:
+        raise HTTPException(404, "No such shoot")
+    library.log("owner", "remove_folder", folder=folder, photos=removed)
+    return {"removed": removed}
 
 
 @app.get("/api/browse")
@@ -328,8 +343,13 @@ def describe(body: Describe, library: Owner) -> dict:
         done, flagged = 0, 0
         for i, pid in enumerate(body.ids):
             progress("describing", i, len(body.ids))
+            preview = ingest.cache_paths(s.cache, pid)[1]
+            if not preview.exists():
+                unreadable = "Keepers couldn't read this file. Open its folder again to retry."
+                library.update(pid, description_status="failed", flagged=unreadable)
+                continue
             try:
-                out = vision.describe(ingest.cache_paths(s.cache, pid)[1], client, s.vision_model)
+                out = vision.describe(preview, client, s.vision_model)
             except Exception as err:
                 library.update(pid, description_status="failed", flagged=str(err)[:300])
                 continue

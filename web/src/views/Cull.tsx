@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { Check, CircleDashed, FileCheck2, ImagePlus, Layers, Star, Wand2, X } from "lucide-react";
+import { Check, CircleDashed, FileCheck2, FileWarning, ImagePlus, Layers, Star, Wand2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, type Folder, type Photo, thumb } from "../api";
 import { type Filter, applyFilter, folderName, plural, sections, when } from "../lib";
@@ -305,7 +305,15 @@ function Tile({ p, focused, onClick, onOpen, onDecide }: TileProps) {
       style={{ width: TILE, height: TILE * 0.68 }}
       title={p.reasons.join("\n")}
     >
-      <img src={thumb(p.id)} loading="lazy" decoding="async" className={`h-full w-full object-cover transition ${dim}`} alt={p.alt_text ?? p.name} />
+      {p.suggestion === "error" ? (
+        <div className="flex h-full flex-col items-center justify-center gap-1.5 px-4 text-center text-xs text-zinc-400">
+          <FileWarning size={22} className="text-drop" />
+          <span className="text-zinc-200">Couldn't read this file</span>
+          <span className="line-clamp-2 text-[11px] text-zinc-500">{unreadable(p.reasons[0])}</span>
+        </div>
+      ) : (
+        <img src={thumb(p.id)} loading="lazy" decoding="async" className={`h-full w-full object-cover transition ${dim}`} alt={p.alt_text ?? p.name} />
+      )}
       <div className="absolute left-1.5 top-1.5 flex gap-1">
         {p.suggestion === "keep" && (
           <span className="rounded-md bg-black/60 p-1 text-accent backdrop-blur" title={p.reasons[0]}>
@@ -338,6 +346,11 @@ function Tile({ p, focused, onClick, onOpen, onDecide }: TileProps) {
       </div>
     </div>
   );
+}
+
+function unreadable(reason = "") {
+  if (reason.includes("rawpy")) return 'RAW support is missing. Reinstall with keepers[all], then open the folder again.';
+  return "Open the folder again to retry. " + reason.replace("could not read: ", "").replace(/^b'(.*)'$/, "$1");
 }
 
 function shortReason(r?: string) {

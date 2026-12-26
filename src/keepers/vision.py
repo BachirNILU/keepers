@@ -53,6 +53,20 @@ def image_url(path: Path) -> str:
     return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
 
 
+def sees_images(client: OpenAI, model: str) -> bool | str:
+    """Send a tiny grey image: True if the model accepts it, else the server's reason."""
+    buf = io.BytesIO()
+    Image.new("RGB", (16, 16), (128, 128, 128)).save(buf, "JPEG")
+    url = "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
+    content = [{"type": "text", "text": "Say ok"}, {"type": "image_url", "image_url": {"url": url}}]
+    try:
+        client.chat.completions.create(model=model, messages=[{"role": "user", "content": content}],  # type: ignore[arg-type]
+                                       max_tokens=5)  # fmt: skip
+    except Exception as err:
+        return str(err)[:300]
+    return True
+
+
 def check(d: Description) -> list[str]:
     """Output guard: a description that looks like it followed text in the photo is held back."""
     text = " ".join([d.caption, d.alt_text, *d.keywords])

@@ -1,7 +1,8 @@
 import hashlib
 import json
+import os
 
-from PIL import ImageEnhance, ImageFilter
+from PIL import Image, ImageEnhance, ImageFilter
 
 from keepers import quality
 from keepers.demo import scene
@@ -47,3 +48,28 @@ def test_metadata_is_read(shoot, env):
     assert p["camera"] == "Keepers Demo X1" and p["lens"].startswith("Demo")
     assert p["taken_at"].startswith("2026-09-14") and p["iso"] and p["shutter"].startswith("1/")
     assert p["has_gps"] == 1
+
+
+def test_unreadable_files_are_retried_and_a_shoot_can_be_removed(tmp_path, env):
+
+    from keepers import ingest
+
+    s, lib = env
+    folder = tmp_path / "shoot"
+    folder.mkdir()
+    (folder / "broken.jpg").write_bytes(b"not a photo")
+    ingest.scan(folder, lib, s)
+    row = lib.row("SELECT id, suggestion FROM photos WHERE name = 'broken.jpg'")
+    assert row["suggestion"] == "error"
+
+    Image.new("RGB", (64, 48), (90, 120, 160)).save(folder / "broken.jpg")
+    os.utime(folder / "broken.jpg", (0, lib.row("SELECT mtime FROM photos WHERE id = ?", row["id"])["mtime"]))
+    assert ingest.scan(folder, lib, s)["analysed"] == 1  # same date as before, but it failed: read again
+    assert lib.row("SELECT suggestion FROM photos WHERE id = ?", row["id"])["suggestion"] != "error"
+    assert ingest.scan(folder, lib, s)["analysed"] == 0  # read fine now: skipped
+
+    previews = ingest.cache_paths(s.cache, row["id"])
+    assert all(p.exists() for p in previews)
+    assert ingest.remove_folder(lib, s.cache, str(folder.resolve())) == 1
+    assert not lib.rows("SELECT id FROM photos") and not any(p.exists() for p in previews)
+    assert (folder / "broken.jpg").exists()  # the original is never touched
