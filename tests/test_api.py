@@ -144,3 +144,17 @@ def test_settings_file_in_the_library_and_launcher_commands(tmp_path, monkeypatc
     c = types.SimpleNamespace(ServerProxy=types.SimpleNamespace(servers={}))
     exec(snippet, {"c": c})
     assert c.ServerProxy.servers["keepers"]["command"][-1] == "{port}"
+
+
+def test_a_busy_port_gets_a_clear_message():
+    import socket
+
+    import pytest
+
+    from keepers import cli
+
+    with socket.socket() as busy:
+        busy.bind(("127.0.0.1", 0))
+        busy.listen()
+        with pytest.raises(SystemExit, match="already in use"):
+            cli.main(["--no-browser", "--port", str(busy.getsockname()[1])])

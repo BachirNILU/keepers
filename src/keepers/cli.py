@@ -1,6 +1,7 @@
 import argparse
 import json
 import os
+import socket
 import sys
 import threading
 import time
@@ -94,6 +95,10 @@ def serve(folder: str | None, host: str | None, port: int | None, no_browser: bo
 
     s = settings()
     host, port = host or s.host, port or s.port
+    with socket.socket() as probe:
+        if probe.connect_ex(("127.0.0.1" if host == "0.0.0.0" else host, port)) == 0:
+            sys.exit(f"\n  Port {port} is already in use. Is Keepers running, or paused with Ctrl+Z?\n"
+                     f"  Stop it with `pkill -f keepers`, or use --port {port + 1}\n")  # fmt: skip
     api.lib()
     link, *hub = links(port, api.state.token)
     link = link.replace("127.0.0.1", host if host != "0.0.0.0" else "127.0.0.1")
