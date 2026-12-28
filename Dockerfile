@@ -1,5 +1,5 @@
 # docker run -p 8765:8765 -v ~/Pictures:/photos:ro -v keepers:/data ghcr.io/bachirnilu/keepers
-FROM node:22-slim AS web
+FROM node:26-slim AS web
 WORKDIR /web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
