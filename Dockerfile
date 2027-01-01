@@ -6,7 +6,7 @@ RUN npm ci
 COPY web/ ./
 RUN npx tsc --noEmit && npx vite build --outDir /static
 
-FROM python:3.12-slim
+FROM python:3.15-slim
 ENV PYTHONUNBUFFERED=1 KEEPERS_HOME=/data KEEPERS_HOST=0.0.0.0 KEEPERS_SKIP_WEB=1
 WORKDIR /app
 COPY pyproject.toml uv.lock README.md LICENSE hatch_build.py ./
